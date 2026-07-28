@@ -1,0 +1,6 @@
+{
+  "name": "Course family",
+  "description": "Real-time shopping list for Frédéric and Hélène with Open Food Facts integration",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

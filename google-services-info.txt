@@ -1,0 +1,26 @@
+Initialized native services in: /opt/gradle/.gradle/native
+Initialized jansi services in: /opt/gradle/.gradle/native
+The client will now receive all logging from the daemon (pid: 60). The daemon log file: /opt/gradle/.gradle/daemon/9.3.1/daemon-60.out.log
+Starting 11th build in daemon [uptime: 24 mins 41.075 secs, performance: 97%, GC rate: 0.00/s, heap usage: 0% of 4 GiB]
+Using 4 worker leases.
+Operational build model parameters: {requiresToolingModels=false, parallelProjectExecution=true, configureOnDemand=false, configurationCache=true, configurationCacheParallelStore=false, configurationCacheParallelLoad=true, isolatedProjects=false, parallelProjectConfiguration=false, intermediateModelCache=false, parallelToolingApiActions=true, invalidateCoupledProjects=false, modelAsProjectDependency=false, resilientModelBuilding=false}
+Encryption key source: default Gradle keystore (pkcs12)
+Reusing configuration cache.
+Watching the file system is configured to be enabled if available
+Unable to list file systems to check whether they can be watched. Disabling watching. Reason: Could not query file systems: could not open mount file (errno 2: No such file or directory)
+File system watching is inactive
+Using local directory build cache for the root build (location = /opt/gradle/.gradle/caches/build-cache-1, remove unused entries = after 7 days).
+Tasks to be executed: [task ':app:processDebugGoogleServices']
+Tasks that were excluded: []
+Resolve mutations for :app:processDebugGoogleServices (Thread[#439,Execution worker,5,main]) started.
+:app:processDebugGoogleServices (Thread[#440,Execution worker Thread 2,5,main]) started.
+
+> Task :app:processDebugGoogleServices UP-TO-DATE
+Build cache key for task ':app:processDebugGoogleServices' is d8464aca37bcc7b14cd0620e8bd3952b
+Skipping task ':app:processDebugGoogleServices' as it is up-to-date.
+Build 8440dc15-e2d5-470c-afe4-f84e4c24b838 is started
+Build 8440dc15-e2d5-470c-afe4-f84e4c24b838 is closed
+
+BUILD SUCCESSFUL in 921ms
+1 actionable task: 1 up-to-date
+Configuration cache entry reused.
