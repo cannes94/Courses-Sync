@@ -63,7 +63,28 @@ object OcrTextCorrector {
         return if (index >= 0) index else categoryList.size
     }
 
-    fun correctText(input: String, maxDistance: Int = 4): List<String> {
+    /**
+     * Seuil de tolérance proportionnel à la longueur du mot candidat.
+     *
+     * Avant : un seuil absolu fixe (ex. 4) traitait un mot de 3 lettres ("Ail", "Sel", "Riz")
+     * exactement comme un mot de 20 lettres — presque n'importe quel mot scanné de 3 à 7
+     * lettres tombait "à distance 4" d'un de ces mots courts et était corrigé à tort
+     * (ex. "Vin" pouvait être remplacé par "Ail" ou "Riz" alors que ce n'est pas une faute
+     * de frappe de l'un ou l'autre).
+     *
+     * Ici, la tolérance est calculée comme une fraction de la longueur du mot du dictionnaire
+     * (~34%), avec un plancher de 1 caractère (pour garder une correction utile même sur les
+     * mots courts) et un plafond (maxDistanceCap) pour ne pas devenir trop permissif sur les
+     * mots très longs.
+     */
+    private fun adaptiveThreshold(word: String, ratio: Double, maxDistanceCap: Int): Int =
+        (word.length * ratio).toInt().coerceIn(1, maxDistanceCap)
+
+    fun correctText(
+        input: String,
+        maxDistanceCap: Int = 4,
+        maxDistanceRatio: Double = 0.34
+    ): List<String> {
         val lines = input.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
         val correctedLines = mutableListOf<String>()
 
@@ -79,25 +100,23 @@ object OcrTextCorrector {
                 line = "Saumon fumé"
             }
 
-            var bestMatch = line
-            var minDistance = Int.MAX_VALUE
+            var bestMatch: String? = null
+            var bestDistance = Int.MAX_VALUE
 
             for (word in DICTIONARY) {
                 val dist = levenshtein(line.lowercase(), word.lowercase())
-                if (dist < minDistance) {
-                    minDistance = dist
+                val threshold = adaptiveThreshold(word, maxDistanceRatio, maxDistanceCap)
+                if (dist <= threshold && dist < bestDistance) {
+                    bestDistance = dist
                     bestMatch = word
                 }
             }
 
-            if (minDistance <= maxDistance) {
-                correctedLines.add(bestMatch)
-            } else {
-                correctedLines.add(line)
-            }
+            correctedLines.add(bestMatch ?: line)
         }
         return correctedLines
     }
+
 
     private fun levenshtein(lhs: CharSequence, rhs: CharSequence): Int {
         val lhsLength = lhs.length

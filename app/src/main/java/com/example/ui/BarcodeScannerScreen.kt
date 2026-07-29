@@ -34,6 +34,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 fun BarcodeScannerScreen(
@@ -71,6 +72,11 @@ fun BarcodeScannerScreen(
                 .build()
         )
     }
+    // Garde anti-doublon : plusieurs frames peuvent être analysées avant que l'écran ne se
+    // referme suite à une première détection (le passage de isScanning à false et le
+    // unbind de la caméra sont asynchrones). AtomicBoolean garantit qu'onBarcodeScanned
+    // n'est appelé qu'une seule fois, même si l'analyzer tourne sur un thread séparé.
+    val hasScanned = remember { AtomicBoolean(false) }
 
     DisposableEffect(lifecycleOwner) {
         onDispose {
@@ -116,6 +122,12 @@ fun BarcodeScannerScreen(
                             .build()
 
                         imageAnalysis.setAnalyzer(executor) { imageProxy: ImageProxy ->
+                            if (hasScanned.get()) {
+                                // Un scan a déjà réussi : on ignore les frames suivantes
+                                // pendant que l'écran se referme (opération asynchrone).
+                                imageProxy.close()
+                                return@setAnalyzer
+                            }
                             @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
                             val mediaImage = imageProxy.image
                             if (mediaImage != null) {
@@ -125,12 +137,12 @@ fun BarcodeScannerScreen(
                                 )
                                 barcodeScanner.process(image)
                                     .addOnSuccessListener { barcodes ->
-                                        for (barcode in barcodes) {
-                                            barcode.rawValue?.let { value ->
-                                                onBarcodeScanned(value)
-                                                // Only scan one barcode successfully
-                                                break
-                                            }
+                                        val value = barcodes.firstNotNullOfOrNull { it.rawValue }
+                                        // compareAndSet garantit qu'onBarcodeScanned n'est
+                                        // déclenché qu'une seule fois, même si plusieurs
+                                        // frames concurrentes détectent un code-barres.
+                                        if (value != null && hasScanned.compareAndSet(false, true)) {
+                                            onBarcodeScanned(value)
                                         }
                                     }
                                     .addOnFailureListener {
@@ -143,6 +155,7 @@ fun BarcodeScannerScreen(
                                 imageProxy.close()
                             }
                         }
+
 
                         val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
