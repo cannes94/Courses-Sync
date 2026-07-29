@@ -1,5 +1,6 @@
 package com.example.network
 
+import com.example.BuildConfig
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import com.squareup.moshi.Moshi
@@ -14,10 +15,20 @@ object NetworkModule {
         .add(KotlinJsonAdapterFactory())
         .build()
 
+    // Niveau BODY réservé aux builds debug : en release, aucune requête/réponse
+    // n'est écrite dans Logcat.
+    private fun loggingInterceptor(vararg redactedHeaders: String) =
+        HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+            redactedHeaders.forEach { redactHeader(it) }
+        }
+
     private val client = OkHttpClient.Builder()
-        .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        })
+        .addInterceptor(loggingInterceptor())
         .build()
 
     private val retrofit = Retrofit.Builder()
@@ -36,9 +47,8 @@ object NetworkModule {
         .connectTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-        .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        })
+        // "x-goog-api-key" est redacté même en debug : la clé n'apparaît jamais dans Logcat.
+        .addInterceptor(loggingInterceptor("x-goog-api-key"))
         .build()
 
     private val geminiRetrofit = Retrofit.Builder()

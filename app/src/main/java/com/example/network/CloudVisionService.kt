@@ -1,13 +1,13 @@
 package com.example.network
 
 import retrofit2.http.Body
+import retrofit2.http.Header
 import retrofit2.http.POST
-import retrofit2.http.Query
 
 interface CloudVisionService {
     @POST("v1/images:annotate")
     suspend fun annotateImage(
-        @Query("key") apiKey: String,
+        @Header("x-goog-api-key") apiKey: String,
         @Body request: VisionRequest
     ): VisionResponse
 }
