@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.room.Room
 import com.example.data.AppDatabase
 import com.example.data.ShoppingRepository
 import com.example.ui.ShoppingListScreen
@@ -18,10 +17,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
 
-    val database = Room.databaseBuilder(
-        applicationContext,
-        AppDatabase::class.java, "shopping-db"
-    ).fallbackToDestructiveMigration(dropAllTables = true).build()
+    val database = AppDatabase.getInstance(applicationContext)
 
     val repository = ShoppingRepository(database.shoppingItemDao())
 
@@ -35,4 +31,3 @@ class MainActivity : ComponentActivity() {
     }
   }
 }
-
