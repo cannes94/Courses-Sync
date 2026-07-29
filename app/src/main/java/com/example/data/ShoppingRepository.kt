@@ -23,36 +23,9 @@ class ShoppingRepository(private val dao: ShoppingItemDao) {
 
     private val collectionName = "shopping_lists"
 
-    init {
-        // Setup real-time listener if Firestore is available
-        firestore?.collection(collectionName)?.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                Log.e("ShoppingRepository", "Firestore listener error", error)
-                return@addSnapshotListener
-            }
-            snapshot?.let {
-                val items = it.documents.mapNotNull { doc ->
-                    try {
-                        ShoppingItem(
-                            id = doc.id,
-                            name = doc.getString("name") ?: "",
-                            listOwner = doc.getString("listOwner") ?: "Frédéric",
-                            isChecked = doc.getBoolean("isChecked") ?: false,
-                            timestamp = doc.getLong("timestamp") ?: 0L,
-                            barcode = doc.getString("barcode"),
-                            imageUrl = doc.getString("imageUrl")
-                        )
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-                // Update local DB
-                // Since this is a snapshot listener, we would need a CoroutineScope to insert.
-                // We'll skip complex two-way sync for now and just rely on Firestore flow if available,
-                // otherwise Room.
-            }
-        }
-    }
+    // NOTE : le listener temps réel global a été retiré d'ici — il ne faisait que
+    // désérialiser les documents sans jamais les utiliser (cf. historique). La lecture
+    // temps réel se fait déjà par liste/propriétaire dans getItemsForOwner ci-dessous.
 
     fun getItemsForOwner(owner: String): Flow<List<ShoppingItem>> = flow {
         val isPrivate = owner.endsWith("_Private")
@@ -141,7 +114,11 @@ class ShoppingRepository(private val dao: ShoppingItemDao) {
                 "nutriscore" to item.nutriscore,
                 "quantity" to item.quantity
             )
-            firestore.collection(collectionName).document(item.id).set(data).await()
+            try {
+                firestore.collection(collectionName).document(item.id).set(data).await()
+            } catch (e: Exception) {
+                Log.w("ShoppingRepository", "Échec de la synchronisation Firestore pour ${item.id}, conservé en local uniquement", e)
+            }
         }
         dao.insertItem(item)
     }
