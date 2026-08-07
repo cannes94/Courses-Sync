@@ -8,36 +8,85 @@ object OcrTextCorrector {
     // Dictionnaire fermé des produits courants
     val CATEGORIES = mapOf(
         "Produits d'entretien" to listOf(
-            "Lessive", "Liquide vaisselle", "Papier toilette", "Savon", "Shampoing", "Dentifrice", 
-            "Ariel alpine", "Tena normal", "Tena mini", "Destop", "Sacs poubelle 30L"
+            "Adoucissant", "Allumettes", "Ampoule", "Anti-calcaire", "Ariel alpine", "Bain de bouche",
+            "Balai", "Bougies", "Brosse à dents", "Coton-tige", "Crème solaire", "Dentifrice",
+            "Dentifrice enfant", "Déodorant", "Désinfectant", "Destop", "Détachant", "Éponge",
+            "Éponge grattante", "Essuie-tout", "Fil dentaire", "Film alimentaire", "Gants ménage",
+            "Gaz", "Gel douche", "Insecticide", "Javel", "Lave-vitre", "Lessive", "Lingettes désinfectantes",
+            "Liquide vaisselle", "Mouchoirs", "Nettoyant sol", "Papier aluminium", "Papier toilette",
+            "Piles", "Produit vaisselle", "Sac aspirateur", "Sacs congélation", "Sacs poubelle 30L",
+            "Savon", "Serpillière", "Shampoing", "Sopalin", "Teinture bleue", "Tena mini", "Tena normal"
         ),
         "Produits frais" to listOf(
-            "Oeufs", "Beurre", "Yaourt", "Fromage", "Gervita", "Crêpes", 
-            "Petits suisses", "Marrons suisses", "Emmental en tranches", "Caprice des dieux", "Margarine Primevère"
+            "Bacon", "Beurre", "Beurre demi-sel", "Beurre doux", "Beurre salé", "Brie", "Camembert",
+            "Caprice des dieux", "Chèvre", "Comté", "Cordons bleus", "Crème épaisse", "Crème fraîche",
+            "Crêpes", "Emmental", "Emmental en tranches", "Faisselle", "Feta", "Fromage", "Fromage blanc",
+            "Gervita", "Gruyère", "Guacamole", "Houmous", "Lait demi-écrémé", "Lait écrémé", "Lait entier",
+            "Margarine Primevère", "Marrons suisses", "Mascarpone", "Mozzarella", "Oeufs", "Pâte à pizza",
+            "Pâte à tarte", "Pâte brisée", "Pâte feuilletée", "Petits suisses", "Râpé", "Reblochon",
+            "Ricotta", "Robiola", "Roquefort", "Saint-Nectaire", "Skyr", "Tofu", "Yaourt", "Yaourt aux fruits",
+            "Yaourt grec", "Yaourt nature"
         ),
         "Fruits et légumes" to listOf(
-            "Tomates", "Pommes de terre", "Oignons", "Ail", "Légumes", "Fruits", "Pomme", 
-            "Banane", "Citrons", "Carottes", "Pêches", "Abricots", "Nectarines", "Avocat", "Kiwi", "Endives"
+            "Abricots", "Ail", "Ananas", "Artichaut", "Asperges", "Aubergine", "Avocat", "Banane",
+            "Basilic", "Betterave", "Brocoli", "Carottes", "Céleri", "Cerises", "Champignons",
+            "Chou rouge", "Chou vert", "Chou-fleur", "Ciboulette", "Citrons", "Clémentines", "Concombre",
+            "Courgettes", "Endives", "Épinards", "Fenouil", "Figues", "Fraises", "Framboises", "Fruits",
+            "Gingembre", "Grenade", "Haricots verts frais", "Kiwi", "Laitue", "Légumes", "Litchi",
+            "Mandarines", "Mangue", "Melon", "Menthe", "Mûres", "Myrtilles", "Navet", "Nectarines",
+            "Oignons", "Oranges", "Pamplemousse", "Papaye", "Patates", "Pêches", "Persil", "Poireaux",
+            "Poivrons", "Pomme", "Pommes de terre", "Prunes", "Radis", "Salade", "Tomates"
         ),
         "Viandes et poissons" to listOf(
-            "Poulet", "Viande hachée", "Poisson", "Saumon fumé", "Boeuf", "Petit boeuf", "Poisson frais", "Cuisse de poulet"
+            "Ailes de poulet", "Andouillette", "Bar", "Bavette", "Blanquette de veau", "Boeuf",
+            "Cabillaud", "Calamars", "Chorizo", "Coquilles Saint-Jacques", "Côte de porc",
+            "Côtelettes d'agneau", "Crevettes", "Cuisse de canard", "Cuisse de poulet", "Dinde",
+            "Dorade", "Entrecôte", "Escalope de poulet", "Escalope de veau", "Filet de poulet",
+            "Gigot d'agneau", "Jambon", "Jambon blanc", "Jambon cru", "Lardons", "Magret de canard",
+            "Merguez", "Merlan", "Moules", "Petit boeuf", "Poisson", "Poisson frais", "Poulet",
+            "Rôti de porc", "Saucisses", "Saumon", "Saumon fumé", "Sole", "Steak haché", "Thon",
+            "Travers de porc", "Truite", "Viande hachée"
         ),
         "Conserves" to listOf(
-            "Haricots blancs", "Moutarde petit pot"
+            "Ananas en conserve", "Cassoulet", "Champignons en conserve", "Cœurs d'artichaut",
+            "Conserve de maïs", "Cornichons", "Coulis de tomate", "Double concentré de tomate",
+            "Flageolets", "Haricots blancs", "Haricots verts", "Lentilles", "Macédoine de légumes",
+            "Maquereaux", "Moutarde petit pot", "Pêches au sirop", "Petits pois", "Pois chiches en boîte",
+            "Pulpe de tomate", "Ravioli en boîte", "Salade de fruits en boîte", "Sardines",
+            "Sauce tomate", "Thon en boîte", "Tomates pelées"
         ),
         "Épicerie" to listOf(
-            "Sel", "Poivre", "Vinaigre", "Huile", "Épices", "Riz", "Pâtes", "Farine", "Sucre"
+            "Amande", "Barres céréales", "Bicarbonate de soude", "Biscottes", "Biscuits", "Boulgour",
+            "Bouillon cube", "Cacahuète", "Cannelle", "Céréales", "Chapelure", "Chips", "Chocolat",
+            "Chocolat en poudre", "Chocolat pâtissier", "Compote", "Confiture", "Coquillettes",
+            "Crêpes dentelle", "Cumin", "Curcuma", "Curry", "Épices", "Extrait de vanille", "Farine",
+            "Farine de blé", "Farine de maïs", "Flocons d'avoine", "Gâteaux apéritif", "Graines coucous moyen",
+            "Herbes de Provence", "Huile", "Huile d'olive", "Huile de tournesol", "Ketchup",
+            "Lentilles corail", "Levure boulangère", "Levure chimique", "Mayonnaise", "Miel",
+            "Muesli", "Noisettes", "Noix", "Noix de cajou", "Nutella", "Pain azyme", "Pain raisin",
+            "Paprika", "Pâte à tartiner", "Pâte de curry", "Pâtes", "Pépites de chocolat", "Pesto",
+            "Pignons de pin", "Pistaches", "Pois cassés", "Poivre", "Quinoa", "Raisin sec", "Riz",
+            "Riz basmati", "Sauce soja", "Sauce worcestershire", "Saucisson", "Sel", "Semoule",
+            "Sirop d'érable", "Spaghetti", "Sucre", "Sucre en poudre", "Sucre morceaux", "Sucre roux",
+            "Sucre vanillé", "Tapenade", "Vinaigre", "Vinaigre balsamique", "Vinaigrette"
         ),
         "Boissons" to listOf(
-            "Paquet de lait", "Bouteille d'eau", "Jus d'orange", "Café", "Thé"
+            "Bière", "Bouteille d'eau", "Café", "Café en dosettes", "Café en grains", "Café moulu",
+            "Champagne", "Chocolat chaud", "Eau gazeuse", "Eau minérale", "Jus d'orange", "Jus de pomme",
+            "Jus de raisin", "Jus fruit", "Jus multifruits", "Kombucha", "Lait d'amande", "Lait de coco",
+            "Lait de soja", "Limonade", "Paquet de lait", "Sirop de grenadine", "Sirop de menthe",
+            "Soda", "Thé", "Thé glacé", "Vin blanc", "Vin rouge"
         ),
         "Surgelés" to listOf(
-            "Glace", "Pizzas surgelées", "Légumes surgelés"
+            "Bâtonnets de poisson", "Crevettes surgelées", "Épinards surgelés",
+            "Frites de patate douce surgelées", "Frites surgelées", "Fruits rouges surgelés",
+            "Glace", "Glaces", "Légumes surgelés", "Pizzas surgelées", "Poisson pané",
+            "Poisson surgelé", "Ratatouille surgelée", "Saumon surgelée"
         ),
         "Autres" to listOf(
-            "Pain", "Farine", "Sucre", "Pâtes", "Riz", "Chocolat", "Miel", "Confiture", "Céréales", 
-            "Baguette", "Timbres", "Ravioles", "Brioche", "Brioche tranchée", "Sucre morceaux", 
-            "Gnocchi", "Cuillère", "Cracottes", "Bonbons miel"
+            "Baguette", "Bonbons miel", "Brioche", "Brioche tranchée", "Céréales", "Chocolat",
+            "Confiture", "Cracottes", "Cuillère", "Farine", "Gnocchi", "Miel", "Pain", "Pain de mie",
+            "Pâtes", "Ravioles", "Riz", "Sucre", "Sucre morceaux", "Timbres"
         )
     )
 
