@@ -19,3 +19,22 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Minification release ---
+
+# Moshi codegen : conserve les adaptateurs générés (recherche réflexive par Moshi)
+-keepnames @com.squareup.moshi.JsonClass class *
+-if @com.squareup.moshi.JsonClass class *
+-keep class <1>JsonAdapter {
+    <init>(com.squareup.moshi.Moshi);
+}
+
+# Rétention des annotations nécessaires à la sérialisation / kotlin-reflect
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# Retrofit : signatures génériques des méthodes de service
+# (Retrofit fournit ses règles consumer ; celles-ci sont redondantes par sécurité)
+-keepattributes Exceptions
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
