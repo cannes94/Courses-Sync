@@ -10,7 +10,7 @@ import com.example.data.ShoppingRepository
 import com.example.ui.ShoppingListScreen
 import com.example.ui.ShoppingViewModel
 import com.example.ui.ShoppingViewModelFactory
-import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.CourseFamilyTheme
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     val repository = ShoppingRepository(database.shoppingItemDao())
 
     setContent {
-      MyApplicationTheme(darkTheme = false) {
+      CourseFamilyTheme(darkTheme = false) {
         val viewModel: ShoppingViewModel = viewModel(
             factory = ShoppingViewModelFactory(repository)
         )
