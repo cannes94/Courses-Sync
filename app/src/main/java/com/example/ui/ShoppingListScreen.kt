@@ -172,7 +172,7 @@ fun ShoppingListScreen(viewModel: ShoppingViewModel) {
                                 Switch(
                                     checked = isPrivateMode,
                                     onCheckedChange = { viewModel.togglePrivateMode(it) },
-                                    modifier = Modifier.scale(0.5f).height(24.dp)
+                                    modifier = Modifier.scale(0.75f, 0.55f).height(24.dp)
                                 )
                                 IconButton(onClick = { showHistory = true }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Default.History, contentDescription = "Historique", modifier = Modifier.size(18.dp))
@@ -191,7 +191,7 @@ fun ShoppingListScreen(viewModel: ShoppingViewModel) {
                                 Switch(
                                     checked = isTimouMode,
                                     onCheckedChange = { viewModel.toggleTimouMode(it) },
-                                    modifier = Modifier.scale(0.5f).height(24.dp)
+                                    modifier = Modifier.scale(0.75f, 0.55f).height(24.dp)
                                 )
                                 IconButton(onClick = { showSettings = true }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Default.Settings, contentDescription = "Paramètres du programme", modifier = Modifier.size(18.dp))
