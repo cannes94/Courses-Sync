@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.courses.xgdfza"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "4.0"
+    versionCode = 13
+    versionName = "4.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
