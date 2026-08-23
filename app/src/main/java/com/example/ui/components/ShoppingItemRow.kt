@@ -47,9 +47,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.ShoppingItem
 import androidx.compose.ui.platform.LocalContext
-import com.example.ui.TimouScreen
-import com.example.ui.TimouViewModel
-import com.example.ui.TimouViewModelFactory
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
