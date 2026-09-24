@@ -19,12 +19,15 @@ import com.example.network.GeminiRequest
 import com.example.network.NetworkModule
 import com.example.utils.ImagePreprocessor
 import com.example.utils.OcrTextCorrector
+import com.example.utils.GeminiErrorMapper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.SocketTimeoutException
 
 class TimouViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -34,85 +37,160 @@ class TimouViewModel(application: Application) : AndroidViewModel(application) {
     private val _extractedText = MutableStateFlow<String?>(null)
     val extractedText: StateFlow<String?> = _extractedText
 
-    private val _correctedProducts = MutableStateFlow<List<String>>(emptyList())
-    val correctedProducts: StateFlow<List<String>> = _correctedProducts
+    private val _correctedProducts = MutableStateFlow<List<OcrTextCorrector.ParsedProduct>>(emptyList())
+    val correctedProducts: StateFlow<List<OcrTextCorrector.ParsedProduct>> = _correctedProducts
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage
 
+    private val _canRetry = MutableStateFlow(false)
+    val canRetry: StateFlow<Boolean> = _canRetry
+
+    private var lastBitmap: Bitmap? = null
+
     fun processImage(bitmap: Bitmap) {
+        lastBitmap = bitmap
+        _canRetry.value = true
         viewModelScope.launch {
-            _isProcessing.value = true
-            _errorMessage.value = null
-            
-            try {
-                // 1. Prétraitement
-                val processedBitmap = withContext(Dispatchers.Default) {
-                    ImagePreprocessor.preprocessForOcr(bitmap)
-                }
+            executeWithRetry(bitmap, forcedModel = null)
+        }
+    }
 
-                // 2. Conversion en Base64
-                val base64Image = withContext(Dispatchers.Default) {
-                    val outputStream = ByteArrayOutputStream()
-                    processedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
-                    Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
-                }
+    fun retryLast() {
+        val bitmap = lastBitmap ?: return
+        viewModelScope.launch {
+            executeWithRetry(bitmap, forcedModel = null)
+        }
+    }
 
-                // 3. Appel à Gemini API
-                val apiKey = BuildConfig.GEMINI_API_KEY
-                if (apiKey.isBlank() || apiKey == "MY_GEMINI_API_KEY") {
-                    _errorMessage.value = "Clé API Gemini manquante dans .env"
-                    _isProcessing.value = false
-                    return@launch
-                }
-                
-                val prompt = "Extraire le texte de cette image qui représente une liste de courses manuscrite. Retourner uniquement le texte brut de la liste sans aucun autre commentaire."
+    fun retryWithStableFallback() {
+        val bitmap = lastBitmap ?: return
+        viewModelScope.launch {
+            executeWithRetry(bitmap, forcedModel = "gemini-1.5-flash")
+        }
+    }
 
-                val request = GeminiRequest(
-                    contents = listOf(
-                        GeminiContent(
-                            parts = listOf(
-                                GeminiPart(text = prompt),
-                                GeminiPart(
-                                    inlineData = GeminiInlineData(
-                                        mimeType = "image/jpeg",
-                                        data = base64Image
-                                    )
+    private suspend fun executeWithRetry(bitmap: Bitmap, forcedModel: String?) {
+        _isProcessing.value = true
+        _errorMessage.value = null
+
+        try {
+            // 1. Prétraitement
+            val processedBitmap = withContext(Dispatchers.Default) {
+                ImagePreprocessor.preprocessForOcr(bitmap)
+            }
+
+            // 2. Conversion en Base64 (une seule fois, réutilisée pour tous les essais)
+            val base64Image = withContext(Dispatchers.Default) {
+                val outputStream = ByteArrayOutputStream()
+                processedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
+                Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
+            }
+
+            // 3. Appels Gemini avec retry + fallback
+            val apiKey = BuildConfig.GEMINI_API_KEY
+            if (apiKey.isBlank() || apiKey == "MY_GEMINI_API_KEY") {
+                _errorMessage.value = "Clé API Gemini manquante dans .env"
+                return
+            }
+
+            val prompt = "Extraire le texte de cette image qui représente une liste de courses manuscrite. Retourner uniquement le texte brut de la liste, une ligne par article, sans puces (-, *, •), sans guillemets, sans aucun autre commentaire."
+
+            val request = GeminiRequest(
+                contents = listOf(
+                    GeminiContent(
+                        parts = listOf(
+                            GeminiPart(text = prompt),
+                            GeminiPart(
+                                inlineData = GeminiInlineData(
+                                    mimeType = "image/jpeg",
+                                    data = base64Image
                                 )
                             )
                         )
                     )
                 )
+            )
 
-                val model = com.example.utils.AppSettings.getGeminiModel(getApplication())
-                val response = NetworkModule.geminiService.generateContent(model, apiKey, request)
-                
-                val text = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-                
-                if (text.isNullOrBlank()) {
-                    _errorMessage.value = "Aucun texte détecté sur l'image."
-                } else {
-                    _extractedText.value = text
-                    
-                    // 4. Correction et Parsing
-                    val corrected = withContext(Dispatchers.Default) {
-                        OcrTextCorrector.correctText(text)
-                    }
-                    _correctedProducts.value = corrected
-                }
-                
-            } catch (e: retrofit2.HttpException) {
-                val errorBody = e.response()?.errorBody()?.string() ?: e.localizedMessage
-                if (e.code() == 403) {
-                    _errorMessage.value = "Erreur 403 (Accès refusé). La clé API Gemini semble être invalide ou divulguée (leaked). Veuillez générer une nouvelle clé API et la mettre à jour dans les paramètres secrets.\n\nDétails: $errorBody"
-                } else {
-                    _errorMessage.value = "Erreur réseau (${e.code()}) : $errorBody"
-                }
-            } catch (e: Exception) {
-                _errorMessage.value = "Erreur lors du traitement : ${e.localizedMessage}"
-            } finally {
-                _isProcessing.value = false
+            val primaryModel = forcedModel
+                ?: com.example.utils.AppSettings.getGeminiModel(getApplication())
+            val modelsToTry = if (forcedModel != null) {
+                listOf(forcedModel)
+            } else {
+                GeminiErrorMapper.buildAttemptModels(primaryModel)
             }
+
+            var lastErrorCode: Int? = null
+            var lastErrorModel = modelsToTry.first()
+            var usedFallback = false
+
+            for ((modelIndex, model) in modelsToTry.withIndex()) {
+                // 2 essais sur le modèle principal, 1 seul sur les fallbacks
+                val maxAttempts = if (modelIndex == 0 && forcedModel == null) 2 else 1
+                for (attempt in 1..maxAttempts) {
+                    try {
+                        val response = NetworkModule.geminiService.generateContent(model, apiKey, request)
+                        val text = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+
+                        if (text.isNullOrBlank()) {
+                            _errorMessage.value = GeminiErrorMapper.noTextMessage()
+                        } else {
+                            _extractedText.value = text
+
+                            // 4. Correction et Parsing (nettoie puces "- citron" -> "Citron", extrait "x5" en quantité)
+                            val corrected = withContext(Dispatchers.Default) {
+                                OcrTextCorrector.parseProducts(text)
+                            }
+                            _correctedProducts.value = corrected
+                            _errorMessage.value = null
+                        }
+                        return
+                    } catch (e: retrofit2.HttpException) {
+                        val code = e.code()
+                        lastErrorCode = code
+                        lastErrorModel = model
+                        // Ne jamais logger le body brut (peut contenir la clé) : message ami uniquement.
+                        if (!GeminiErrorMapper.shouldFallback(code)) {
+                            _errorMessage.value = GeminiErrorMapper.friendlyMessage(code, model)
+                            return
+                        }
+                        // Retryable : petite pause avant nouvel essai / fallback.
+                        if (attempt < maxAttempts) {
+                            delay(1500L)
+                        }
+                        usedFallback = modelIndex < modelsToTry.lastIndex || attempt < maxAttempts
+                    } catch (e: SocketTimeoutException) {
+                        lastErrorCode = null
+                        lastErrorModel = model
+                        if (attempt < maxAttempts) {
+                            delay(1500L)
+                        }
+                    } catch (e: java.net.UnknownHostException) {
+                        _errorMessage.value = "Pas de connexion internet. Vérifie ton réseau puis touche Réessayer."
+                        return
+                    }
+                }
+                // Passage au modèle suivant après échec retryable (pas de délai supplémentaire ici,
+                // le prochain appel part tout de suite pour rester réactif).
+            }
+
+            // Tous les modèles ont échoué : message ami basé sur la dernière erreur vue.
+            val code = lastErrorCode
+            _errorMessage.value = if (code != null) {
+                val base = GeminiErrorMapper.friendlyMessage(code, lastErrorModel)
+                if (usedFallback && modelsToTry.size > 1) {
+                    "$base\n\nTous les modèles essayés (${modelsToTry.joinToString(", ")}) sont indisponibles pour le moment."
+                } else {
+                    base
+                }
+            } else {
+                GeminiErrorMapper.timeoutMessage(lastErrorModel)
+            }
+
+        } catch (e: Exception) {
+            _errorMessage.value = "Erreur lors du traitement : ${e.localizedMessage}"
+        } finally {
+            _isProcessing.value = false
         }
     }
 
@@ -146,7 +224,15 @@ class TimouViewModel(application: Application) : AndroidViewModel(application) {
     fun updateProduct(index: Int, newName: String) {
         val current = _correctedProducts.value.toMutableList()
         if (index in current.indices && newName.isNotBlank()) {
-            current[index] = newName
+            current[index] = current[index].copy(name = newName.trim())
+            _correctedProducts.value = current
+        }
+    }
+
+    fun updateQuantity(index: Int, quantity: Int) {
+        val current = _correctedProducts.value.toMutableList()
+        if (index in current.indices) {
+            current[index] = current[index].copy(quantity = quantity.coerceIn(1, 99))
             _correctedProducts.value = current
         }
     }
@@ -155,6 +241,8 @@ class TimouViewModel(application: Application) : AndroidViewModel(application) {
         _extractedText.value = null
         _correctedProducts.value = emptyList()
         _errorMessage.value = null
+        lastBitmap = null
+        _canRetry.value = false
     }
 }
 

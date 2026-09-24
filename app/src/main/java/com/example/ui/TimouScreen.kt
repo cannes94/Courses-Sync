@@ -49,6 +49,7 @@ fun TimouScreen(
     val extractedText by viewModel.extractedText.collectAsStateWithLifecycle()
     val correctedProducts by viewModel.correctedProducts.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val canRetry by viewModel.canRetry.collectAsStateWithLifecycle()
 
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     
@@ -154,8 +155,24 @@ fun TimouScreen(
                     )
                     Text(text = errorMessage!!, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { viewModel.clearState() }) {
-                        Text("Réessayer")
+                    if (canRetry) {
+                        Button(
+                            onClick = { viewModel.retryLast() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Réessayer")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.retryWithStableFallback() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Essayer avec 1.5-flash")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    TextButton(onClick = { viewModel.clearState() }) {
+                        Text("Nouvelle image")
                     }
                 }
             } else if (correctedProducts.isNotEmpty()) {
@@ -173,10 +190,11 @@ fun TimouScreen(
                     ) {
                         itemsIndexed(
                             items = correctedProducts,
-                            key = { index, product -> "$index-$product" }
+                            key = { index, product -> "$index-${product.name}-${product.quantity}" }
                         ) { index, product ->
                             var isEditing by remember(product) { mutableStateOf(false) }
-                            var editValue by remember(product) { mutableStateOf(product) }
+                            var editValue by remember(product) { mutableStateOf(product.name) }
+                            var editQuantity by remember(product) { mutableStateOf(product.quantity.toString()) }
 
                             Card(
                                 modifier = Modifier
@@ -191,29 +209,53 @@ fun TimouScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (isEditing) {
-                                        OutlinedTextField(
-                                            value = editValue,
-                                            onValueChange = { editValue = it },
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
-                                        IconButton(onClick = { 
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            OutlinedTextField(
+                                                value = editValue,
+                                                onValueChange = { editValue = it },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Article") }
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            OutlinedTextField(
+                                                value = editQuantity,
+                                                onValueChange = { editQuantity = it.filter { c -> c.isDigit() }.take(2) },
+                                                modifier = Modifier.width(120.dp),
+                                                singleLine = true,
+                                                label = { Text("Qté") }
+                                            )
+                                        }
+                                        IconButton(onClick = {
                                             if (editValue.isNotBlank()) {
                                                 viewModel.updateProduct(index, editValue)
                                             }
-                                            isEditing = false 
+                                            editQuantity.toIntOrNull()?.let {
+                                                if (it >= 1) viewModel.updateQuantity(index, it)
+                                            }
+                                            isEditing = false
                                         }) {
                                             Icon(Icons.Default.Check, contentDescription = "Valider", tint = MaterialTheme.colorScheme.primary)
                                         }
                                     } else {
-                                        Text(
-                                            text = product,
-                                            modifier = Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                        IconButton(onClick = { 
-                                            editValue = product
-                                            isEditing = true 
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = product.name,
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                            if (product.quantity > 1) {
+                                                Text(
+                                                    text = "x${product.quantity}",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        IconButton(onClick = {
+                                            editValue = product.name
+                                            editQuantity = product.quantity.toString()
+                                            isEditing = true
                                         }) {
                                             Icon(Icons.Default.Edit, contentDescription = "Éditer", tint = MaterialTheme.colorScheme.secondary)
                                         }
@@ -232,7 +274,7 @@ fun TimouScreen(
                     Button(
                         onClick = {
                             correctedProducts.forEach { product ->
-                                shoppingViewModel.addItem(name = product)
+                                shoppingViewModel.addItem(name = product.name, quantity = product.quantity)
                             }
                             viewModel.clearState()
                             onNavigateBack()
@@ -242,7 +284,8 @@ fun TimouScreen(
                             .padding(16.dp)
                             .height(56.dp)
                     ) {
-                        Text("Ajouter ${correctedProducts.size} produits à la liste", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        val totalCount = correctedProducts.sumOf { it.quantity }
+                        Text("Ajouter ${correctedProducts.size} produits (x$totalCount) à la liste", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {

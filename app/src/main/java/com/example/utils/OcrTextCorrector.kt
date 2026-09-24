@@ -5,89 +5,79 @@ import com.example.ui.components.removeAccents
 
 object OcrTextCorrector {
 
-    // Dictionnaire fermé des produits courants
+    // Dictionnaire consolidé (352 articles) - source de vérité : ce fichier
+    // (régénérable depuis dictionnaire-articles.xlsx)
     val CATEGORIES = mapOf(
         "Produits d'entretien" to listOf(
-            "Adoucissant", "Allumettes", "Ampoule", "Anti-calcaire", "Ariel alpine", "Bain de bouche",
-            "Balai", "Bougies", "Brosse à dents", "Coton-tige", "Crème solaire", "Dentifrice",
-            "Dentifrice enfant", "Déodorant", "Désinfectant", "Destop", "Détachant", "Éponge",
-            "Éponge grattante", "Essuie-tout", "Fil dentaire", "Film alimentaire", "Gants ménage",
-            "Gaz", "Gel douche", "Insecticide", "Javel", "Lave-vitre", "Lessive", "Lingettes désinfectantes",
-            "Liquide vaisselle", "Mouchoirs", "Nettoyant sol", "Papier aluminium", "Papier toilette",
-            "Piles", "Produit vaisselle", "Sac aspirateur", "Sacs congélation", "Sacs poubelle 30L",
-            "Savon", "Serpillière", "Shampoing", "Sopalin", "Teinture bleue", "Tena mini", "Tena normal"
+            "Adoucissant", "Allumettes", "Ampoule", "Anti-calcaire", "Ariel alpine", "Bain de bouche", "Balai",
+            "Bougies", "Brosse à dents", "Coton-tige", "Crème solaire", "Dentifrice", "Destop", "Déodorant",
+            "Désinfectant", "Détachant", "Essuie-tout", "Fil dentaire", "Film alimentaire", "Gants ménage", "Gaz",
+            "Gel douche", "Insecticide", "Javel", "Kleenex", "Lacet noir long", "Lave-vitre", "Lessive", "Lingettes désinfectantes",
+            "Liquide vaisselle", "Mouchoirs", "Nettoyant sol", "Papier aluminium", "Papier toilette", "Piles",
+            "Produit vaisselle", "Ps", "Sac aspirateur", "Sacs congélation", "Sacs poubelle 30L", "Savon", "Serpillière",
+            "Shampoing", "Sopalin", "Teinture bleue", "Tena mini", "Tena normal", "Éponge", "Éponge grattante"
         ),
         "Produits frais" to listOf(
-            "Bacon", "Beurre", "Beurre demi-sel", "Beurre doux", "Beurre salé", "Brie", "Camembert",
-            "Caprice des dieux", "Chèvre", "Comté", "Cordons bleus", "Crème épaisse", "Crème fraîche",
-            "Crêpes", "Emmental", "Emmental en tranches", "Faisselle", "Feta", "Fromage", "Fromage blanc",
-            "Gervita", "Gruyère", "Guacamole", "Houmous", "Lait demi-écrémé", "Lait écrémé", "Lait entier",
-            "Margarine Primevère", "Marrons suisses", "Mascarpone", "Mozzarella", "Oeufs", "Pâte à pizza",
-            "Pâte à tarte", "Pâte brisée", "Pâte feuilletée", "Petits suisses", "Râpé", "Reblochon",
-            "Ricotta", "Robiola", "Roquefort", "Saint-Nectaire", "Skyr", "Tofu", "Yaourt", "Yaourt aux fruits",
-            "Yaourt grec", "Yaourt nature"
+            "Bacon", "Beurre", "Beurre demi-sel", "Beurre salé", "Brie", "Camembert", "Caprice des dieux", "Chèvre",
+            "Comté", "Cordons bleus", "Crème fraîche", "Crème épaisse", "Emmental", "Emmental en tranches",
+            "Faisselle", "Feta", "Fromage", "Fromage blanc", "Gervita", "Gnocchi", "Gruyère", "Houmous",
+            "Lait demi-écrémé", "Lait entier", "Lait écrémé", "Marrons suisses", "Mascarpone", "Mozzarella", "Oeufs",
+            "Petits suisses", "Pâte brisée", "Pâte feuilletée", "Pâte à pizza", "Pâte à tarte", "Ravioles",
+            "Raviolis", "Reblochon", "Ricotta", "Roquefort", "Râpé", "Saint-Nectaire", "Yaourt nature", "Yaourt nature frédéric",
+            "Yaourt nature hélène"
         ),
         "Fruits et légumes" to listOf(
-            "Abricots", "Ail", "Ananas", "Artichaut", "Asperges", "Aubergine", "Avocat", "Banane",
-            "Basilic", "Betterave", "Brocoli", "Carottes", "Céleri", "Cerises", "Champignons",
-            "Chou rouge", "Chou vert", "Chou-fleur", "Ciboulette", "Citrons", "Clémentines", "Concombre",
-            "Courgettes", "Endives", "Épinards", "Fenouil", "Figues", "Fraises", "Framboises", "Fruits",
-            "Gingembre", "Grenade", "Haricots verts frais", "Kiwi", "Laitue", "Légumes", "Litchi",
-            "Mandarines", "Mangue", "Melon", "Menthe", "Mûres", "Myrtilles", "Navet", "Nectarines",
-            "Oignons", "Oranges", "Pamplemousse", "Papaye", "Patates", "Pêches", "Persil", "Poireaux",
-            "Poivrons", "Pomme", "Pommes de terre", "Prunes", "Radis", "Salade", "Tomates"
+            "Abricots", "Ail", "Ananas", "Artichaut", "Asperges", "Aubergine", "Avocat", "Banane", "Basilic",
+            "Betterave", "Brocoli", "Carottes", "Cerises", "Champignons", "Chou rouge", "Chou vert", "Chou-fleur",
+            "Ciboulette", "Citrons", "Clémentines", "Concombre", "Courgette", "Courgettes", "Céleri", "Endives", "Fenouil",
+            "Figues", "Fraises", "Framboises", "Fruits", "Gingembre", "Graine pavot", "Haricots verts frais", "Kiwi", "Laitue",
+            "Litchi", "Légumes", "Mandarines", "Mangue", "Melon", "Menthe", "Mûres", "Navet", "Nectarines", "Oignon rouge ou blanc", "Oignons",
+            "Oranges", "Pamplemousse", "Papaye", "Patate", "Patates", "Persil", "Poireaux", "Poivron", "Poivrons", "Pomme",
+            "Pommes de terre", "Prunes", "Pêches", "Radis", "Salade", "Sucrine", "Tomates", "Épinards"
         ),
         "Viandes et poissons" to listOf(
-            "Ailes de poulet", "Andouillette", "Bar", "Bavette", "Blanquette de veau", "Boeuf",
-            "Cabillaud", "Calamars", "Chorizo", "Coquilles Saint-Jacques", "Côte de porc",
-            "Côtelettes d'agneau", "Crevettes", "Cuisse de canard", "Cuisse de poulet", "Dinde",
-            "Dorade", "Entrecôte", "Escalope de poulet", "Escalope de veau", "Filet de poulet",
-            "Gigot d'agneau", "Jambon", "Jambon blanc", "Jambon cru", "Lardons", "Magret de canard",
-            "Merguez", "Merlan", "Moules", "Petit boeuf", "Poisson", "Poisson frais", "Poulet",
-            "Rôti de porc", "Saucisses", "Saumon", "Saumon fumé", "Sole", "Steak haché", "Thon",
-            "Travers de porc", "Truite", "Viande hachée"
+            "Ailes de poulet", "Andouillette", "Bar", "Bavette", "Blanquette de veau", "Boeuf", "Cabillaud",
+            "Calamars", "Chorizo", "Coquilles Saint-Jacques", "Crevettes", "Cuisse de canard", "Cuisse de poulet",
+            "Côte de porc", "Côtelettes d'agneau", "Dinde", "Dorade", "Entrecôte", "Escalope de poulet",
+            "Escalope de veau", "Filet de poulet", "Gigot d'agneau", "Jambon", "Jambon blanc", "Jambon cru", "Lardons",
+            "Magret de canard", "Merguez", "Merlan", "Moules", "Petit boeuf", "Poisson", "Poisson frais", "Poulet",
+            "Rôti de porc", "Saucisses", "Saumon", "Saumon fumé", "Sole", "Steak haché", "Travers de porc", "Truite",
+            "Viande hachée"
         ),
         "Conserves" to listOf(
-            "Ananas en conserve", "Cassoulet", "Champignons en conserve", "Cœurs d'artichaut",
-            "Conserve de maïs", "Cornichons", "Coulis de tomate", "Double concentré de tomate",
-            "Flageolets", "Haricots blancs", "Haricots verts", "Lentilles", "Macédoine de légumes",
-            "Maquereaux", "Moutarde petit pot", "Pêches au sirop", "Petits pois", "Pois chiches en boîte",
-            "Pulpe de tomate", "Ravioli en boîte", "Salade de fruits en boîte", "Sardines",
-            "Sauce tomate", "Thon en boîte", "Tomates pelées"
+            "Ananas en conserve", "Cassoulet", "Champignons en conserve", "Conserve de maïs", "Cornichons",
+            "Coulis de tomate", "Cœurs d'artichaut", "Double concentré de tomate", "Flageolets", "Haricots blancs",
+            "Haricots verts", "Lentilles", "Macédoine de légumes", "Maquereaux", "Moutarde petit pot", "Petits pois",
+            "Pois chiches en boîte", "Pulpe de tomate", "Pêches au sirop", "Ravioli en boîte",
+            "Salade de fruits en boîte", "Sardines", "Sauce tomate", "Thon en boîte", "Tomates pelées"
         ),
         "Épicerie" to listOf(
-            "Amande", "Barres céréales", "Bicarbonate de soude", "Biscottes", "Biscuits", "Boulgour",
-            "Bouillon cube", "Cacahuète", "Cannelle", "Céréales", "Chapelure", "Chips", "Chocolat",
-            "Chocolat en poudre", "Chocolat pâtissier", "Compote", "Confiture", "Coquillettes",
-            "Crêpes dentelle", "Cumin", "Curcuma", "Curry", "Épices", "Extrait de vanille", "Farine",
-            "Farine de blé", "Farine de maïs", "Flocons d'avoine", "Gâteaux apéritif", "Graines coucous moyen",
-            "Herbes de Provence", "Huile", "Huile d'olive", "Huile de tournesol", "Ketchup",
-            "Lentilles corail", "Levure boulangère", "Levure chimique", "Mayonnaise", "Miel",
-            "Muesli", "Noisettes", "Noix", "Noix de cajou", "Nutella", "Pain azyme", "Pain raisin",
-            "Paprika", "Pâte à tartiner", "Pâte de curry", "Pâtes", "Pépites de chocolat", "Pesto",
-            "Pignons de pin", "Pistaches", "Pois cassés", "Poivre", "Quinoa", "Raisin sec", "Riz",
-            "Riz basmati", "Sauce soja", "Sauce worcestershire", "Saucisson", "Sel", "Semoule",
-            "Sirop d'érable", "Spaghetti", "Sucre", "Sucre en poudre", "Sucre morceaux", "Sucre roux",
-            "Sucre vanillé", "Tapenade", "Vinaigre", "Vinaigre balsamique", "Vinaigrette"
+            "Amande", "Baguette", "Barres céréales", "Bicarbonate de soude", "Biscottes", "Biscuits", "Bonbons miel",
+            "Bouillon cube", "Boulgour", "Brioche", "Brioche tranchée", "Cacahuète", "Café", "Café en dosettes",
+            "Café en grains", "Café moulu", "Cannelle", "Chapelure", "Chips", "Chocolat", "Chocolat en poudre",
+            "Chocolat pâtissier", "Compote", "Compotes", "Confiture", "Coquillettes", "Cracottes", "Crêpes", "Cumin", "Curcuma",
+            "Curry", "Céréales", "Extrait de vanille", "Farine", "Flocons d'avoine", "Fruits secs", "Gateaux secs",
+            "Graine couscous moyen", "Graines couscous moyen", "Gâteaux apéritif", "Herbes de Provence", "Huile", "Huile d'olive",
+            "Huile de tournesol", "Ketchup", "Lentilles corail", "Levure boulangère", "Levure chimique", "Mayonnaise",
+            "Miel", "Muesli", "Nescafé", "Noisettes", "Noix", "Noix de cajou", "Nutella", "Pain", "Pain azyme", "Pain de mie",
+            "Pain raisin", "Paprika", "Pesto", "Pignons de pin", "Pistaches", "Pois cassés", "Poivre", "Pâte de curry",
+            "Pâte à tartiner", "Pâtes", "Pépites de chocolat", "Quinoa", "Raisin sec", "Riz", "Riz basmati",
+            "Sauce soja", "Saucisson", "Sel", "Semoule", "Spaghetti", "Sucre", "Sucre en poudre", "Sucre morceaux",
+            "Sucre roux", "Sucre vanillé", "Tapenade", "Vanille liquide", "Vinaigre", "Vinaigre balsamique",
+            "Vinaigrette", "Épices"
         ),
         "Boissons" to listOf(
-            "Bière", "Bouteille d'eau", "Café", "Café en dosettes", "Café en grains", "Café moulu",
-            "Champagne", "Chocolat chaud", "Eau gazeuse", "Eau minérale", "Jus d'orange", "Jus de pomme",
+            "Bière", "Bouteille d'eau", "Champagne", "Eau gazeuse", "Eau minérale", "Jus d'orange", "Jus de pomme",
             "Jus de raisin", "Jus fruit", "Jus multifruits", "Kombucha", "Lait d'amande", "Lait de coco",
-            "Lait de soja", "Limonade", "Paquet de lait", "Sirop de grenadine", "Sirop de menthe",
-            "Soda", "Thé", "Thé glacé", "Vin blanc", "Vin rouge"
+            "Lait de soja", "Limonade", "Paquet de lait", "Sirop de grenadine", "Sirop de menthe", "Soda", "Thé",
+            "Thé glacé", "Vin blanc", "Vin rouge"
         ),
         "Surgelés" to listOf(
-            "Bâtonnets de poisson", "Crevettes surgelées", "Épinards surgelés",
-            "Frites de patate douce surgelées", "Frites surgelées", "Fruits rouges surgelés",
-            "Glace", "Glaces", "Légumes surgelés", "Pizzas surgelées", "Poisson pané",
-            "Poisson surgelé", "Ratatouille surgelée", "Saumon surgelée"
+            "Bâtonnets de poisson", "Crevettes surgelées", "Frites de patate douce surgelées", "Frites surgelées",
+            "Fruits rouges surgelés", "Glace", "Légumes surgelés", "Pizzas surgelées", "Poisson pané",
+            "Poisson surgelé", "Ratatouille surgelée", "Saumon surgelée", "Épinards surgelés"
         ),
-        "Autres" to listOf(
-            "Baguette", "Bonbons miel", "Brioche", "Brioche tranchée", "Céréales", "Chocolat",
-            "Confiture", "Cracottes", "Cuillère", "Farine", "Gnocchi", "Miel", "Pain", "Pain de mie",
-            "Pâtes", "Ravioles", "Riz", "Sucre", "Sucre morceaux", "Timbres"
-        )
+        "Autres" to listOf()
     )
 
     val DICTIONARY = CATEGORIES.values.flatten()
@@ -129,41 +119,172 @@ object OcrTextCorrector {
     private fun adaptiveThreshold(word: String, ratio: Double, maxDistanceCap: Int): Int =
         (word.length * ratio).toInt().coerceIn(1, maxDistanceCap)
 
+    /**
+     * Produit parsé depuis l'OCR : nom nettoyé + quantité extraite.
+     * Ex. "-  citron" -> ParsedProduct("Citron", 1)
+     *     "Sardine x5" -> ParsedProduct("Sardine", 5)
+     */
+    data class ParsedProduct(val name: String, val quantity: Int = 1)
+
+    private val multiItemSplitRegex = Regex("\\s*/\\s*|\\s*\\|\\s*|\\s+–\\s+|\\s+—\\s+|\\s+-\\s+")
+    private val leadingBulletsRegex = Regex("^[-*•·○▪>–—_+°#]+\\s*")
+    private val leadingNumberingRegex = Regex("^\\d+[.)]\\s+")
+    private val separatorOnlyRegex = Regex("^[-_=~*#•·+>\\s.]+$")
+    private val leadingQuantityRegex = Regex("^(\\d{1,3})\\s*[x×*]?\\s+(.+)$")
+    private val trailingXQuantityRegex =
+        Regex("^(.+?)\\s*[\\(\\[]?\\s*[xX×*]\\s*(\\d{1,3})\\s*[\\)\\]]?\\s*$")
+    private val trailingNumberRegex = Regex("^(.+?)\\s+(\\d{1,3})\\s*$")
+
     fun correctText(
         input: String,
         maxDistanceCap: Int = 4,
         maxDistanceRatio: Double = 0.34
     ): List<String> {
-        val lines = input.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-        val correctedLines = mutableListOf<String>()
+        return parseProducts(input, maxDistanceCap, maxDistanceRatio).map { it.name }
+    }
 
-        for (originalLine in lines) {
-            var line = originalLine
-            // Corrections manuelles pour les erreurs fréquentes de l'OCR
-            val lowerLine = line.lowercase()
-            if (lowerLine.contains("activia mini") || lowerLine.contains("tenia mini")) {
-                line = "Tena mini"
-            } else if (lowerLine.contains("tenia normal")) {
-                line = "Tena normal"
-            } else if (lowerLine.contains("saumon") && (lowerLine.contains("fine") || lowerLine.contains("fines"))) {
-                line = "Saumon fumé"
+    fun parseProducts(
+        input: String,
+        maxDistanceCap: Int = 4,
+        maxDistanceRatio: Double = 0.34
+    ): List<ParsedProduct> {
+        val result = mutableListOf<ParsedProduct>()
+        val lines = input.split('\n')
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) continue
+            // Découpe multi-articles : "Saucisson - Vinaigrette - chips", "fruits/tomate/saucisses"
+            // Ne découpe PAS "Pain au lait" (pas d'espaces autour du tiret) ni "Saint-Nectaire".
+            val segments = trimmed.split(multiItemSplitRegex)
+            for (segment in segments) {
+                parseSingleLine(segment, maxDistanceCap, maxDistanceRatio)?.let { result.add(it) }
             }
+        }
+        return result
+    }
 
-            var bestMatch: String? = null
-            var bestDistance = Int.MAX_VALUE
+    private fun parseSingleLine(
+        raw: String,
+        maxDistanceCap: Int,
+        maxDistanceRatio: Double
+    ): ParsedProduct? {
+        var s = raw.trim()
+        if (s.isEmpty()) return null
+        if (separatorOnlyRegex.matches(s)) return null
 
-            for (word in DICTIONARY) {
-                val dist = levenshtein(line.lowercase(), word.lowercase())
-                val threshold = adaptiveThreshold(word, maxDistanceRatio, maxDistanceCap)
-                if (dist <= threshold && dist < bestDistance) {
-                    bestDistance = dist
-                    bestMatch = word
+        // 1. Supprime puces / numérotation de début ("-", "*", "•", ">", "1.", "1)")
+        // Boucle car l'OCR peut cumuler ("- 1. citron", "*. citron").
+        // Note : un nombre seul ("2 pte boites") n'est PAS une puce, c'est une quantité -> on le garde.
+        var previous: String
+        do {
+            previous = s
+            s = s.trimStart()
+            s = leadingBulletsRegex.replaceFirst(s, "")
+            s = leadingNumberingRegex.replaceFirst(s, "")
+            s = s.trimStart(' ', '.', ',', ';', ':', '"', '\'', '’', '(', '[').trimStart()
+            if (separatorOnlyRegex.matches(s)) return null
+        } while (s != previous)
+
+        if (s.isEmpty()) return null
+
+        // 2. Nettoie ponctuation parasite de fin ("chips ?", "tomate.", "caramel,")
+        s = s.trim()
+            .replaceFirst(Regex("\\s+[.?!,;:]+\\s*$"), "")
+            .trimEnd(' ', '.', ',', ';', ':', '!', '?', '"', '\'', '’', ')', ']').trim()
+        if (s.isEmpty()) return null
+        if (separatorOnlyRegex.matches(s)) return null
+
+        // 3. Extrait la quantité
+        var quantity = 1
+        var namePart = s
+
+        val leadingMatch = leadingQuantityRegex.matchEntire(s)
+        if (leadingMatch != null) {
+            val q = leadingMatch.groupValues[1].toIntOrNull()
+            val rest = leadingMatch.groupValues[2].trim()
+            if (q != null && q in 1..99 && rest.length >= 2 && !separatorOnlyRegex.matches(rest)) {
+                quantity = q
+                namePart = rest
+            }
+        } else {
+            val trailingXMatch = trailingXQuantityRegex.matchEntire(s)
+            if (trailingXMatch != null) {
+                val base = trailingXMatch.groupValues[1].trim()
+                val q = trailingXMatch.groupValues[2].toIntOrNull()
+                if (q != null && q in 1..99 && base.length >= 2) {
+                    quantity = q
+                    namePart = base
+                }
+            } else {
+                val trailingNumMatch = trailingNumberRegex.matchEntire(s)
+                if (trailingNumMatch != null) {
+                    val base = trailingNumMatch.groupValues[1].trim()
+                    val q = trailingNumMatch.groupValues[2].toIntOrNull()
+                    if (q != null && q in 1..99 && base.length >= 2) {
+                        // Garde-fou : si la ligne complète est une entrée du dictionnaire
+                        // ("Sacs poubelle 30L" ne matche pas ici car finit par L, mais on
+                        // protège aussi les futurs libellés avec nombre), on ne l'extrait pas.
+                        val isDictEntry = DICTIONARY.any { it.equals(s, ignoreCase = true) }
+                        if (!isDictEntry) {
+                            quantity = q
+                            namePart = base
+                        }
+                    }
                 }
             }
-
-            correctedLines.add(bestMatch ?: line)
         }
-        return correctedLines
+
+        // Re-nettoie après extraction ("2 - citron" -> "- citron" -> "citron")
+        namePart = namePart.trim()
+            .replaceFirst(leadingBulletsRegex, "")
+            .trimStart(' ', '.', ',', ';', ':', '"', '\'', '’', '(', '[').trimStart()
+            .trimEnd(' ', '.', ',', ';', ':', '!', '?', '"', '\'', '’', ')', ']').trim()
+        if (namePart.isEmpty()) return null
+        if (separatorOnlyRegex.matches(namePart)) return null
+
+        // 4. Corrections manuelles pour les erreurs fréquentes de l'OCR
+        val lower = namePart.lowercase()
+        if (lower.contains("activia mini") || lower.contains("tenia mini")) {
+            return ParsedProduct("Tena mini", quantity)
+        }
+        if (lower.contains("tenia normal")) {
+            return ParsedProduct("Tena normal", quantity)
+        }
+        if (lower.contains("saumon") && (lower.contains("fine") || lower.contains("fines"))) {
+            return ParsedProduct("Saumon fumé", quantity)
+        }
+
+        // 5. Match flou dictionnaire sur le nom nettoyé (sans puce, sans quantité)
+        val bestMatch = findBestMatch(namePart, maxDistanceCap, maxDistanceRatio)
+        val finalName = bestMatch ?: capitalizeFrench(namePart)
+        return ParsedProduct(finalName, quantity.coerceIn(1, 99))
+    }
+
+    private fun findBestMatch(
+        line: String,
+        maxDistanceCap: Int,
+        maxDistanceRatio: Double
+    ): String? {
+        var bestMatch: String? = null
+        var bestDistance = Int.MAX_VALUE
+        for (word in DICTIONARY) {
+            val dist = levenshtein(line.lowercase(), word.lowercase())
+            // Seuil basé sur le plus court des deux pour éviter la sur-correction
+            // ("Dosette" vs "Noisettes" : min=7 -> seuil 2, distance 3 -> rejeté).
+            val refLen = minOf(line.length, word.length)
+            val threshold = (refLen * maxDistanceRatio).toInt().coerceIn(1, maxDistanceCap)
+            if (dist <= threshold && dist < bestDistance) {
+                bestDistance = dist
+                bestMatch = word
+            }
+        }
+        return bestMatch
+    }
+
+    private fun capitalizeFrench(input: String): String {
+        val t = input.trim()
+        if (t.isEmpty()) return t
+        return t.lowercase().replaceFirstChar { it.uppercaseChar() }
     }
 
 

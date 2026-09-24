@@ -64,4 +64,86 @@ class OcrTextCorrectorTest {
             OcrTextCorrector.getCategoryRank("Objet mystère xyz")
         )
     }
+
+    @Test
+    fun `puce tiret supprimée et capitalisée`() {
+        val result = OcrTextCorrector.parseProducts("-  citron")
+        assertEquals(1, result.size)
+        // "citron" matche "Citrons" du dictionnaire (distance 1) -> pluriel dictionnaire
+        assertEquals("Citrons", result[0].name)
+        assertEquals(1, result[0].quantity)
+    }
+
+    @Test
+    fun `puces étoile et point supprimées`() {
+        assertEquals("Quinoa", OcrTextCorrector.parseProducts("*quinoa parfumé")[0].name.take(6))
+        assertEquals(listOf("Jambon"), OcrTextCorrector.correctText("- Jambon"))
+        assertEquals(listOf("Jambon"), OcrTextCorrector.correctText("* Jambon"))
+        assertEquals(listOf("Jambon"), OcrTextCorrector.correctText("• Jambon"))
+    }
+
+    @Test
+    fun `quantité en tête extraite`() {
+        val result = OcrTextCorrector.parseProducts("2 pte boites de lentilles")
+        assertEquals(1, result.size)
+        assertEquals(2, result[0].quantity)
+        assertEquals("Pte boites de lentilles", result[0].name)
+    }
+
+    @Test
+    fun `quantité x5 et X6 extraites`() {
+        val sardine = OcrTextCorrector.parseProducts("Sardine x5")[0]
+        assertEquals(5, sardine.quantity)
+        assertEquals("Sardine", sardine.name.take(7))
+
+        val maq = OcrTextCorrector.parseProducts("Maquereau X6")[0]
+        assertEquals(6, maq.quantity)
+    }
+
+    @Test
+    fun `quantité trailing nue extraite`() {
+        val result = OcrTextCorrector.parseProducts("Dosette 30")[0]
+        assertEquals(30, result.quantity)
+        assertEquals("Dosette", result.name)
+    }
+
+    @Test
+    fun `unité avec nombre non extraite`() {
+        // "Sacs poubelle 30L" finit par L : le nombre fait partie du nom
+        val result = OcrTextCorrector.parseProducts("Sacs poubelle 30L")[0]
+        assertEquals(1, result.quantity)
+        assertEquals("Sacs poubelle 30L", result.name)
+    }
+
+    @Test
+    fun `séparateurs tiret et slash découpent multi-articles`() {
+        val result = OcrTextCorrector.parseProducts("Saucisson - Vinaigrette - chips ?")
+        assertEquals(3, result.size)
+        assertEquals("Saucisson", result[0].name)
+        assertEquals("Vinaigrette", result[1].name)
+
+        val slash = OcrTextCorrector.parseProducts("fruits/tomate/saucisses")
+        assertEquals(3, slash.size)
+    }
+
+    @Test
+    fun `lignes séparateurs ignorées`() {
+        assertEquals(0, OcrTextCorrector.parseProducts("---").size)
+        assertEquals(0, OcrTextCorrector.parseProducts("___").size)
+        assertEquals(
+            listOf("Jambon"),
+            OcrTextCorrector.correctText("---\n- Jambon\n___")
+        )
+    }
+
+    @Test
+    fun `exemple photo complet`() {
+        val input = "-couscous parfumé\n*quinoa parfumé\n2 pte boites de lentilles\nSardine x5"
+        val result = OcrTextCorrector.parseProducts(input)
+        assertEquals(4, result.size)
+        assertEquals(1, result[0].quantity)
+        assertEquals(1, result[1].quantity)
+        assertEquals(2, result[2].quantity)
+        assertEquals(5, result[3].quantity)
+    }
 }
