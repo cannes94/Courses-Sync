@@ -167,7 +167,7 @@ fun TimouScreen(
                             onClick = { viewModel.retryWithStableFallback() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Essayer avec 1.5-flash")
+                            Text("Essayer avec 2.5-flash")
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                     }

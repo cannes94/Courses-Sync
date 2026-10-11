@@ -43,9 +43,8 @@ fun SettingsDialog(
     val presetModels = listOf(
         "gemini-3.6-flash",
         "gemini-3.5-flash",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-pro"
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash"
     )
 
     val scrollState = rememberScrollState()
@@ -126,6 +125,13 @@ fun SettingsDialog(
                         )
                     }
                 }
+
+                // Chaîne de secours automatique
+                Text(
+                    text = "Secours automatique si le modèle sélectionné échoue : gemini-3.5-flash-lite (500 requêtes/jour), puis les modèles suivants de la liste, et enfin gemini-2.5-flash puis gemini-2.5-flash-lite.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 // Custom Input
                 OutlinedTextField(

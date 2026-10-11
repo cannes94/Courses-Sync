@@ -66,7 +66,7 @@ class TimouViewModel(application: Application) : AndroidViewModel(application) {
     fun retryWithStableFallback() {
         val bitmap = lastBitmap ?: return
         viewModelScope.launch {
-            executeWithRetry(bitmap, forcedModel = "gemini-1.5-flash")
+            executeWithRetry(bitmap, forcedModel = "gemini-2.5-flash")
         }
     }
 
@@ -154,16 +154,18 @@ class TimouViewModel(application: Application) : AndroidViewModel(application) {
                             _errorMessage.value = GeminiErrorMapper.friendlyMessage(code, model)
                             return
                         }
-                        // Retryable : petite pause avant nouvel essai / fallback.
-                        if (attempt < maxAttempts) {
-                            delay(1500L)
-                        }
                         usedFallback = modelIndex < modelsToTry.lastIndex || attempt < maxAttempts
+                        // 429 (quota épuisé) : pas de retry du même modèle, on passe au suivant.
+                        if (GeminiErrorMapper.isQuotaExceeded(code)) break
+                        // 5xx saturation : retry du même modèle après 3 s.
+                        if (attempt < maxAttempts) {
+                            delay(3000L)
+                        }
                     } catch (e: SocketTimeoutException) {
                         lastErrorCode = null
                         lastErrorModel = model
                         if (attempt < maxAttempts) {
-                            delay(1500L)
+                            delay(3000L)
                         }
                     } catch (e: java.net.UnknownHostException) {
                         _errorMessage.value = "Pas de connexion internet. Vérifie ton réseau puis touche Réessayer."
