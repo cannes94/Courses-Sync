@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDatabase
 import com.example.data.ShoppingRepository
+import com.example.data.defaultShoppingRemoteStore
 import com.example.ui.ShoppingListScreen
 import com.example.ui.ShoppingViewModel
 import com.example.ui.ShoppingViewModelFactory
@@ -19,7 +20,13 @@ class MainActivity : ComponentActivity() {
 
     val database = AppDatabase.getInstance(applicationContext)
 
-    val repository = ShoppingRepository(database.shoppingItemDao())
+    val repository = ShoppingRepository(
+        dao = database.shoppingItemDao(),
+        remote = defaultShoppingRemoteStore(),
+        pending = database.pendingRemoteSyncDao()
+    )
+    // Convergence des écritures restées en attente (session précédente, hors ligne…)
+    repository.startOutboxDrainer()
 
     setContent {
       CourseFamilyTheme(darkTheme = false) {

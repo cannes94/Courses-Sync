@@ -35,6 +35,13 @@ interface ShoppingItemDao {
     @Query("UPDATE shopping_items SET isArchived = :isArchived WHERE id = :id")
     suspend fun updateArchiveStatus(id: String, isArchived: Boolean)
 
+    /**
+     * Archive (ou restaure) un article et le décoche dans la même écriture :
+     * l'état Room reste atomique même si le process meurt avant la sync distante.
+     */
+    @Query("UPDATE shopping_items SET isArchived = :isArchived, isChecked = 0 WHERE id = :id")
+    suspend fun setArchivedAndUnchecked(id: String, isArchived: Boolean)
+
     @Query("UPDATE shopping_items SET listOwner = :listOwner WHERE id = :id")
     suspend fun updateItemOwner(id: String, listOwner: String)
 

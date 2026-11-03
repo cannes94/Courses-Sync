@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ShoppingDataSource
 import com.example.data.ShoppingItem
 import com.example.data.ShoppingRepository
 import com.example.network.NetworkModule
@@ -25,10 +26,12 @@ data class ShoppingUiState(
     val selectedProductDetails: com.example.network.ProductInfo? = null,
     val isFetchingProductDetails: Boolean = false,
     val items: List<ShoppingItem> = emptyList(),
-    val archivedItems: List<ShoppingItem> = emptyList()
+    val archivedItems: List<ShoppingItem> = emptyList(),
+    /** Panne ponctuelle de sync temps réel, affichée puis acquittable par l'utilisateur. */
+    val syncError: String? = null
 )
 
-class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel() {
+class ShoppingViewModel(private val dataSource: ShoppingDataSource) : ViewModel() {
 
     private val _currentOwner = MutableStateFlow("Frédéric")
     private val _isPrivateMode = MutableStateFlow(false)
@@ -37,22 +40,24 @@ class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel(
     private val _scanError = MutableStateFlow<String?>(null)
     private val _selectedProductDetails = MutableStateFlow<com.example.network.ProductInfo?>(null)
     private val _isFetchingProductDetails = MutableStateFlow(false)
+    private val _syncError = MutableStateFlow<String?>(null)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val _itemsFlow = combine(_currentOwner, _isPrivateMode, _isTimouMode) { owner, isPrivate, isTimou ->
         val baseOwner = if (isTimou) "Timou" else owner
         if (isPrivate) "${baseOwner}_Private" else baseOwner
-    }.flatMapLatest { owner -> repository.getItemsForOwner(owner) }
+    }.flatMapLatest { owner -> dataSource.getItemsForOwner(owner) }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val _archivedItemsFlow = combine(_currentOwner, _isPrivateMode, _isTimouMode) { owner, isPrivate, isTimou ->
         val baseOwner = if (isTimou) "Timou" else owner
         if (isPrivate) "${baseOwner}_Private" else baseOwner
-    }.flatMapLatest { owner -> repository.getArchivedItemsForOwner(owner) }
+    }.flatMapLatest { owner -> dataSource.getArchivedItemsForOwner(owner) }
 
     val uiState: StateFlow<ShoppingUiState> = combine(
         _currentOwner, _isPrivateMode, _isTimouMode, _isScanning, _scanError,
-        _selectedProductDetails, _isFetchingProductDetails, _itemsFlow, _archivedItemsFlow
+        _selectedProductDetails, _isFetchingProductDetails, _itemsFlow, _archivedItemsFlow,
+        _syncError
     ) { args ->
         @Suppress("UNCHECKED_CAST")
         ShoppingUiState(
@@ -64,13 +69,21 @@ class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel(
             selectedProductDetails = args[5] as com.example.network.ProductInfo?,
             isFetchingProductDetails = args[6] as Boolean,
             items = args[7] as List<ShoppingItem>,
-            archivedItems = args[8] as List<ShoppingItem>
+            archivedItems = args[8] as List<ShoppingItem>,
+            syncError = args[9] as String?
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ShoppingUiState()
     )
+
+    init {
+        // Panne de sync temps réel → bandeau/bannière UI (acquittable via clearSyncError).
+        viewModelScope.launch {
+            dataSource.syncErrors.collect { message -> _syncError.value = message }
+        }
+    }
 
     fun switchOwner(owner: String) {
         _currentOwner.value = owner
@@ -97,46 +110,44 @@ class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel(
             quantity = quantity.coerceAtLeast(1)
         )
         viewModelScope.launch {
-            repository.insertItem(item)
+            dataSource.insertItem(item)
         }
     }
 
     fun updateQuantity(id: String, quantity: Int) {
         if (quantity < 1) return
         viewModelScope.launch {
-            repository.updateQuantity(id, quantity)
+            dataSource.updateQuantity(id, quantity)
         }
     }
 
     fun toggleCheck(id: String, isChecked: Boolean) {
         viewModelScope.launch {
-            repository.toggleItemCheck(id, isChecked)
+            dataSource.toggleItemCheck(id, isChecked)
         }
     }
 
     fun archiveItem(id: String) {
         viewModelScope.launch {
-            repository.updateArchiveStatus(id, true)
-            repository.toggleItemCheck(id, false) // uncheck for future use
+            dataSource.updateArchiveStatus(id, true) // isArchived + isChecked=false, atomique côté Room
         }
     }
 
     fun moveItemToOwner(id: String, newOwner: String) {
         viewModelScope.launch {
-            repository.updateItemOwner(id, newOwner)
+            dataSource.updateItemOwner(id, newOwner)
         }
     }
 
     fun restoreItem(id: String) {
         viewModelScope.launch {
-            repository.updateArchiveStatus(id, false)
-            repository.toggleItemCheck(id, false)
+            dataSource.updateArchiveStatus(id, false)
         }
     }
 
     fun deleteItem(id: String) {
         viewModelScope.launch {
-            repository.deleteItem(id)
+            dataSource.deleteItem(id)
         }
     }
 
@@ -171,6 +182,10 @@ class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel(
         _scanError.value = null
     }
 
+    fun clearSyncError() {
+        _syncError.value = null
+    }
+
     fun fetchProductDetails(barcode: String) {
         _isFetchingProductDetails.value = true
         viewModelScope.launch {
@@ -191,11 +206,11 @@ class ShoppingViewModel(private val repository: ShoppingRepository) : ViewModel(
     }
 }
 
-class ShoppingViewModelFactory(private val repository: ShoppingRepository) : ViewModelProvider.Factory {
+class ShoppingViewModelFactory(private val dataSource: ShoppingDataSource) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ShoppingViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return ShoppingViewModel(repository) as T
+            return ShoppingViewModel(dataSource) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

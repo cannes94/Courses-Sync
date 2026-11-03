@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,13 +59,14 @@ import com.example.ui.TimouViewModelFactory
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListScreen(viewModel: ShoppingViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
     val items = uiState.items
     val archivedItems = uiState.archivedItems
     val currentOwner = uiState.currentOwner
     val isScanning = uiState.isScanning
     val scanError = uiState.scanError
+    val syncError = uiState.syncError
     val isPrivateMode = uiState.isPrivateMode
     val selectedProductDetails = uiState.selectedProductDetails
     val isFetchingProductDetails = uiState.isFetchingProductDetails
@@ -149,10 +151,23 @@ fun ShoppingListScreen(viewModel: ShoppingViewModel) {
                                 )
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                                Box(modifier = Modifier.size(8.dp).background(if (isTimouMode) Color(0xFF9C27B0) else if (isPrivateMode) Color(0xFF9E9E9E) else Color(0xFF4CAF50), RoundedCornerShape(100)))
+                                Box(modifier = Modifier.size(8.dp).background(
+                                    when {
+                                        isTimouMode -> Color(0xFF9C27B0)
+                                        isPrivateMode -> Color(0xFF9E9E9E)
+                                        syncError != null -> Color(0xFFF44336)
+                                        else -> Color(0xFF4CAF50)
+                                    },
+                                    RoundedCornerShape(100)
+                                ))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isTimouMode) "MODE TIMOU - v${com.example.BuildConfig.VERSION_NAME}" else if (isPrivateMode) "MODE HORS LIGNE (PRIVÉ) - v${com.example.BuildConfig.VERSION_NAME}" else "MODE SYNC TEMPS RÉEL - v${com.example.BuildConfig.VERSION_NAME}",
+                                    text = when {
+                                        isTimouMode -> "MODE TIMOU - v${com.example.BuildConfig.VERSION_NAME}"
+                                        isPrivateMode -> "MODE HORS LIGNE (PRIVÉ) - v${com.example.BuildConfig.VERSION_NAME}"
+                                        syncError != null -> "SYNC INTERROMPUE - v${com.example.BuildConfig.VERSION_NAME}"
+                                        else -> "MODE SYNC TEMPS RÉEL - v${com.example.BuildConfig.VERSION_NAME}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -502,6 +517,21 @@ fun ShoppingListScreen(viewModel: ShoppingViewModel) {
                     }
                 ) {
                     Text(error)
+                }
+            }
+
+            syncError?.let { message ->
+                Snackbar(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    action = {
+                        TextButton(onClick = { viewModel.clearSyncError() }) {
+                            Text("OK", color = MaterialTheme.colorScheme.inversePrimary)
+                        }
+                    }
+                ) {
+                    Text(message)
                 }
             }
         }
