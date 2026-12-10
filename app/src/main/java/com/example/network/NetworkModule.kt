@@ -60,4 +60,23 @@ object NetworkModule {
     val geminiService: GeminiService by lazy {
         geminiRetrofit.create(GeminiService::class.java)
     }
+
+    private const val UPDATE_BASE_URL = "https://raw.githubusercontent.com/"
+
+    private val updateRetrofit = Retrofit.Builder()
+        .baseUrl(UPDATE_BASE_URL)
+        .client(client)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+
+    val appUpdateService: AppUpdateService by lazy {
+        updateRetrofit.create(AppUpdateService::class.java)
+    }
+
+    // APK bytes must never go through the logging interceptor (even in debug).
+    val downloadClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
 }
