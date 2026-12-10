@@ -61,7 +61,15 @@ object NetworkModule {
         geminiRetrofit.create(GeminiService::class.java)
     }
 
-    private const val UPDATE_BASE_URL = "https://raw.githubusercontent.com/"
+    private const val UPDATE_BASE_URL = "https://drive.google.com/"
+
+    /**
+     * ID du fichier update.json sur Google Drive (lien « Toute personne disposant du lien »).
+     * À remplacer par l'ID réel après création du fichier sur Drive — l'ID fait partie du
+     * lien de partage : ne pas pousser ce fichier sur un dépôt public sans réfléchir
+     * (l'ID y deviendrait public, comme dans l'APK distribué).
+     */
+    const val UPDATE_JSON_FILE_ID = "REMPLACER_PAR_ID_GOOGLE_DRIVE"
 
     private val updateRetrofit = Retrofit.Builder()
         .baseUrl(UPDATE_BASE_URL)

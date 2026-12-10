@@ -41,6 +41,11 @@ object AppApkDownloader {
                 }
                 val body = response.body
                     ?: throw IOException("Téléchargement impossible (réponse vide)")
+                if (!isDirectFileResponse(body.contentType()?.toString())) {
+                    throw IOException(
+                        "Google Drive n'a pas fourni directement le fichier (page de confirmation) : téléchargement impossible"
+                    )
+                }
                 val totalBytes = body.contentLength()
                 val bytesRead = body.byteStream().use { input ->
                     dest.outputStream().use { output ->
@@ -71,6 +76,12 @@ object AppApkDownloader {
             throw IOException("Fichier téléchargé corrompu (SHA-256 différent)")
         }
         dest
+    }
+
+    /** Vrai si la réponse est le fichier lui-même, faux si Drive sert une page HTML (confirmation antivirus). */
+    fun isDirectFileResponse(contentType: String?): Boolean {
+        val type = contentType?.trim()?.lowercase()
+        return type == null || !type.startsWith("text/html")
     }
 
     internal fun copyApkStream(

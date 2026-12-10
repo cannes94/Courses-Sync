@@ -1,28 +1,36 @@
-# Publier une mise à jour de l'application
+# Publier une mise à jour de l'application (Google Drive)
 
 Comment l'application se met à jour (à partir de la 5.0) :
 
 - **Aucune vérification automatique.** C'est uniquement quand on appuie sur
   « Vérifier les mises à jour » dans les Paramètres que l'application va
-  chercher `update.json` à l'adresse
-  `https://raw.githubusercontent.com/cannes94/Courses-Sync/main/update.json`
-  (fichier à la racine de ce dépôt).
-- Si le `versionCode` du fichier est **strictement supérieur** à celui de l'application
-  installée, les Paramètres proposent les nouveautés et un bouton
-  « Télécharger la version X ».
-- Le téléchargement se fait depuis `apkUrl` (l'APK joint à une Release
-  GitHub), avec barre de progression et contrôle SHA-256, puis Android ouvre
-  son installeur. Sur Android 8+, il faut avoir autorisé l'application à
-  installer des applications inconnues (l'application amène elle-même à ce
+  chercher `update.json` sur Google Drive, à l'adresse
+  `https://drive.google.com/uc?export=download&id=<ID_DU_FICHIER_UPDATE_JSON>`.
+  L'ID est en dur dans le code (`NetworkModule.UPDATE_JSON_FILE_ID`).
+- Si le `versionCode` du JSON est **strictement supérieur** à celui de
+  l'application installée, les Paramètres proposent les nouveautés et un
+  bouton « Télécharger la version X ».
+- Le téléchargement se fait depuis `apkUrl` (un autre fichier Drive, même
+  forme de lien), avec barre de progression et contrôle SHA-256, puis Android
+  ouvre son installeur. Sur Android 8+, il faut avoir autorisé l'application
+  à installer des applications inconnues (l'application amène elle-même à ce
   réglage système au moment de l'installation).
+
+Hébergement retenu : **Google Drive en accès « Toute personne disposant du
+lien »** (rien n'est publié sur GitHub). Ce n'est pas du privé au sens
+strict — quiconque obtient un lien peut télécharger le fichier — mais rien
+n'est indexé ni listé. Conséquence pratique : l'ID du JSON sera présent dans
+le code et dans l'APK distribué ; ne poussez pas les commits contenant cet
+ID sur le dépôt GitHub public tant qu'il reste public (ou passez le dépôt en
+privé avant de pousser).
 
 > ⚠️ **Cas unique de la 5.0 :** les téléphones en 4.8 n'ont pas encore le
 > vérificateur, ils ne peuvent donc pas se mettre à jour tout seuls vers la
-> 5.0. Installez la 5.0 manuellement une fois (APK de la Release téléchargé
-> dans le navigateur du téléphone, ou copie du fichier). À partir de la 5.0,
-> toutes les mises à jour suivantes passent par la procédure ci-dessous.
+> 5.0. Installez la 5.0 manuellement une fois (voir « Premier déploiement »
+> ci-dessous). À partir de la 5.0, toutes les mises à jour suivantes passent
+> par la procédure « Chaque nouvelle version ».
 
-## Variante actuelle de ce poste : builds debug signés sur ce PC
+## Builds signés sur ce PC (variante actuelle)
 
 Les téléphones de la famille ont été installés avec des builds **debug**
 (bouton Run d'Android Studio, signés par la clé debug de ce PC,
@@ -35,126 +43,90 @@ clé debug : on continue donc en builds debug assemblés sur ce PC.
   du PC), plus aucun APK construit ensuite ne pourra mettre à jour les
   téléphones, et il faudra tout désinstaller pour repartir sur une nouvelle
   clé.
-- À chaque release, remplacez les étapes 2–3 de la checklist ci-dessous par :
-  1. `./gradlew :app:assembleDebug` → `app\build\outputs\apk\debug\app-debug.apk`
-  2. Release GitHub `vX.Y` avec **ce fichier** joint (l'asset s'appellera
-     `app-debug.apk`, donc `apkUrl` dans `update.json` =
-     `https://github.com/cannes94/Courses-Sync/releases/download/vX.Y/app-debug.apk`)
-  3. SHA-256 calculé sur ce fichier-là.
-- Le SHA-256 de l'APK 5.0 publié le 2026-12-10 (48,7 Mo) est
-  `674165e7fab5fa7b735b31bd2bdb6ae2f8eee0b0a1f571ef0a93995dc1e3cf51`
-  (repère d'identification du fichier publié).
+- Chaque release se construit ici par `./gradlew :app:assembleDebug`
+  → `app\build\outputs\apk\debug\app-debug.apk`.
 - Passer un jour en vraie release signée reste possible : créer un keystore
-  upload, publier la release correspondante, et désinstaller une fois les
-  anciennes installs debug sur chaque téléphone.
+  upload, et désinstaller une fois les anciennes installs debug sur chaque
+  téléphone.
 
-## Checklist pour chaque nouvelle version
+## Premier déploiement (5.0) — amorçage des fichiers Drive
 
-Dans cet ordre — **l'APK d'abord, le JSON ensuite** (sinon l'application
-proposerait un lien qui n'existe pas encore).
+L'ID du fichier JSON doit être dans le code avant le build final, et le hash
+de l'APK final doit être dans le JSON : on amorce donc en deux temps.
 
-### 1. Passer le numéro de version
+1. **Créer les deux fichiers sur Drive** (un dossier dédié, partage
+   « Toute personne disposant du lien », rôle Lecteur, pour chacun) :
+   - `update.json` : uploader une copie du fichier `update.json` à la racine
+     du dépôt (le contenu sera remplacé ensuite) ;
+   - un fichier APK quelconque (par exemple le `app-debug.apk` déjà construit,
+     il sera remplacé ensuite).
+   Relevez les **IDs** des deux fichiers dans leurs liens de partage
+   (`…/file/d/<ID>/…`).
+2. **Mettre l'ID du JSON dans le code** : constante
+   `NetworkModule.UPDATE_JSON_FILE_ID`, puis reconstruire l'APK final :
+   `./gradlew :app:assembleDebug`. Calculer son SHA-256 :
+   `Get-FileHash app\build\outputs\apk\debug\app-debug.apk -Algorithm SHA256`.
+3. **Remplacer le contenu du fichier APK sur Drive** par cet APK final, sans
+   créer un nouveau fichier (gérer les versions du fichier existant) pour
+   garder le même ID/lien.
+4. **Éditer `update.json`** (Bloc-notes) avec les valeurs finales, par exemple
+   pour la 5.0 :
+   ```json
+   {
+     "versionCode": 17,
+     "versionName": "5.0",
+     "apkUrl": "https://drive.google.com/uc?export=download&id=<ID_APK>",
+     "changelog": "",
+     "sha256": "<SHA-256 de l'APK final de l'étape 2>"
+   }
+   ```
+   Puis remplacer le contenu du fichier JSON sur Drive par ce fichier
+   (même ID).
+5. **Valider le lien direct depuis le PC** (indispensable : c'est ce qui
+   prouve que Drive sert bien le fichier et non une page de confirmation) :
+   ```powershell
+   Invoke-WebRequest "https://drive.google.com/uc?export=download&id=<ID_APK>" -OutFile "$env:TEMP\controle.apk"
+   Get-FileHash "$env:TEMP\controle.apk" -Algorithm SHA256
+   ```
+   Le hash téléchargé doit être **identique** à celui de l'étape 2. Si le
+   fichier téléchargé est minuscule ou différent, ne déployez pas : Google
+   sert une page intermédiaire et il faudra revenir à un autre hébergement.
+6. **Installer la 5.0 sur les téléphones** : télécharger l'APK depuis le lien
+   Drive (navigateur du téléphone) ou le copier en USB, l'installer
+   par-dessus la 4.8 (autoriser « installer des applications inconnues » pour
+   le navigateur/Fichiers si Android le demande). Si Android refuse
+   (« application non installée », conflit de signature), c'est que l'APK n'a
+   pas été construit sur ce PC : reconstruire ici et recommencer l'étape 3.
+7. **Valider dans l'app** : ⚙️ Paramètres → « Mise à jour de l'application »
+   affiche `Version actuelle : 5.0` → « Vérifier les mises à jour » répond
+   « Vous êtes à jour (version 5.0) ». Ce test valide au passage la lecture
+   du JSON depuis Drive.
 
-Dans `app/build.gradle.kts`, incrémentez les deux lignes :
+## Chaque nouvelle version (5.1, …)
 
-```kotlin
-versionCode = 18        // +1 à chaque release, sans exception
-versionName = "5.1"     // nom affiché
-```
+Dans cet ordre — **l'APK d'abord, le JSON ensuite** :
 
-(`versionCode` est le seul numéro qui compte pour décider qu'une mise à jour
-existe : il doit toujours augmenter.)
-
-### 2. Construire l'APK signé avec le même keystore
-
-L'APK doit être signé avec **exactement le même keystore** que la version
-déjà installée, sinon Android refuse l'installation (« application non
-installée » / conflit de signature). Le keystore est déjà configuré dans
-`app/build.gradle.kts` via des variables d'environnement — ne les commitez
-jamais dans le dépôt.
-
-Dans PowerShell, avant le build :
-
-```powershell
-$env:KEYSTORE_PATH = "C:\chemin\vers\my-upload-key.jks"
-$env:STORE_PASSWORD = "..."
-$env:KEY_PASSWORD = "..."
-./gradlew :app:assembleRelease
-```
-
-APK produit : `app/build/outputs/apk/release/app-release.apk`
-
-### 3. Publier la Release GitHub avec l'APK
-
-Sur github.com, dépôt `cannes94/Courses-Sync` → **Releases** → **Draft a new
-release** :
-
-- Tag : `v5.1` (reprendre `versionName`)
-- Joindre le fichier `app-release.apk` comme asset
-- Publier la release
-
-L'URL de téléchargement de l'asset aura cette forme :
-
-```
-https://github.com/cannes94/Courses-Sync/releases/download/v5.1/app-release.apk
-```
-
-### 4. Calculer le SHA-256 de l'APK publié
-
-Sur **le fichier exact joint à la release** :
-
-```powershell
-Get-FileHash app\build\outputs\apk\release\app-release.apk -Algorithm SHA256
-```
-
-### 5. Mettre à jour `update.json` à la racine du dépôt
-
-Exemple pour la 5.1 :
-
-```json
-{
-  "versionCode": 18,
-  "versionName": "5.1",
-  "apkUrl": "https://github.com/cannes94/Courses-Sync/releases/download/v5.1/app-release.apk",
-  "changelog": "Nouveautés de la 5.1, en français, une ou deux phrases.",
-  "sha256": "COLLER_LA_VALEUR_DE_L'ÉTAPE_4"
-}
-```
-
-### 6. Pousser sur `main` et attendre
-
-Commitez `update.json` (et le bump de version de l'étape 1) puis poussez sur
-`main`. Le fichier brut est servi via un CDN : attendez **quelques minutes**
-avant le test téléphone, sinon l'ancienne version du fichier peut encore
-être en cache. Vérifiez dans le navigateur que
-`https://raw.githubusercontent.com/cannes94/Courses-Sync/main/update.json`
-montre bien la nouvelle version.
-
-### 7. Tester sur un téléphone encore en version précédente
-
-1. Ouvrir les Paramètres → « Vérifier les mises à jour ».
-2. La nouvelle version et ses nouveautés sont proposées.
-3. Toucher « Télécharger la version X » → la progression s'affiche.
-4. L'installeur Android s'ouvre (avec, la première fois, l'autorisation
-   « installer des applications inconnues » pour l'application).
-5. Après installation, rouvrir l'application : le numéro de version a changé,
-   et « Vérifier les mises à jour » répond « Vous êtes à jour ».
-
-## Exemple complet : première auto-mise à jour (5.0 → 5.1)
-
-- `versionCode` 17 → 18, `versionName` `"5.0"` → `"5.1"`
-- Release GitHub `v5.1` avec `app-release.apk` joint
-- SHA-256 calculé sur cet APK
-- `update.json` : code 18, APK 5.1, `apkUrl` vers l'asset `v5.1`, nouveautés
-  en français, SHA-256 de l'étape précédente
-- Push sur `main`, attente du CDN, test depuis un téléphone en 5.0
+1. Passer le numéro de version dans `app/build.gradle.kts`
+   (ex. `versionCode = 18`, `versionName = "5.1"`).
+2. Construire sur ce PC : `./gradlew :app:assembleDebug`, puis calculer le
+   SHA-256 du nouvel APK.
+3. **Remplacer le contenu du fichier APK sur Drive** par ce nouvel APK
+   (même fichier, même ID — l'`apkUrl` ne change donc pas).
+4. **Éditer `update.json`** : nouveau `versionCode`/`versionName`, nouveautés
+   en français dans `changelog`, nouveau `sha256` (l'`apkUrl` reste le même
+   lien Drive). Remplacer le contenu du JSON sur Drive. Le téléphone lit le
+   nouveau JSON à la prochaine vérification manuelle — pensez à attendre
+   quelques secondes/minutes après le remplacement avant de tester.
+5. Tester depuis un téléphone encore en version précédente : Paramètres →
+   « Vérifier les mises à jour » → proposition → téléchargement (progression)
+   → installeur Android. Les autres téléphones feront de même quand ils
+   vérifieront.
 
 ## Dépannage
 
 | Symptôme | Vérifier |
 |---|---|
-| « Vous êtes à jour » alors qu'une version existe | `versionCode` dans `update.json` > celui installé ? URL brute correcte dans le navigateur ? Cache CDN pas encore expiré (attendre, réessayer) ? |
-| Erreur « téléchargement impossible (HTTP 404) » | `apkUrl` pointe exactement sur l'asset de la Release (nom de fichier et tag identiques) |
-| Erreur « fichier corrompu (SHA-256 différent) » | Le hash du JSON ne correspond pas à l'APK téléchargé : recalculer le SHA-256 sur le fichier joint à la Release (pas un autre build) et corriger `update.json` |
-| Android refuse d'installer / « package en conflit » | APK signé avec un autre keystore que la version installée : reconstruire avec le keystore release habituel |
-| Rien ne se passe au tap « Vérifier » hors-ligne | Normal : message « Pas de connexion internet… » ; réessayer avec du réseau |
+| « Vous êtes à jour » alors qu'une version existe | `versionCode` dans le JSON Drive > celui installé ? Le contenu du JSON Drive a bien été remplacé (télécharger le fichier pour contrôler) ? L'APK installé sur le téléphone contient bien le bon ID de JSON (build fait après l'étape « constante ») ? |
+| Erreur « page de confirmation » au téléchargement | Google Drive sert une page HTML au lieu du fichier : tester le lien `uc?export=download` depuis le PC (étape 5 du premier déploiement). Si Drive insiste, l'APK est trop gros ou marqué : revenir à un hébergement direct (GitHub Release) pour cette version. |
+| Erreur « fichier corrompu (SHA-256 différent) » | Le hash du JSON ne correspond pas au fichier APK présent sur Drive : recalculer le SHA-256 sur le fichier téléchargé depuis Drive (étape 5) et corriger le JSON, ou re-remplacer l'APK Drive par l'APK construit localement. |
+| Android refuse d'installer / « package en conflit » | APK signé avec une autre clé que celle de la version installée : reconstruire sur ce PC (clé debug), ou — si la clé debug du PC a changé — désinstaller l'ancienne version du téléphone avant d'installer. |

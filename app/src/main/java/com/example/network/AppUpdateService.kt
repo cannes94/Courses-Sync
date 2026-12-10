@@ -1,8 +1,9 @@
 package com.example.network
 
 import retrofit2.http.GET
+import retrofit2.http.Query
 
 interface AppUpdateService {
-    @GET("cannes94/Courses-Sync/main/update.json")
-    suspend fun fetchLatest(): AppUpdateInfo
+    @GET("uc?export=download")
+    suspend fun fetchLatest(@Query("id") fileId: String): AppUpdateInfo
 }

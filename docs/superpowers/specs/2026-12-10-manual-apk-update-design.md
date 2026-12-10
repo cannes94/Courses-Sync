@@ -1,7 +1,16 @@
 # Mise à jour manuelle de l'APK via GitHub — design
 
 Date : 2026-12-10
-Statut : en attente d'approbation
+Statut : implémenté (merge local dans `main`, non poussé)
+
+> **Amendement 2026-12-10 (décision utilisateur, post-implémentation) :**
+> l'hébergement retenu n'est plus GitHub Releases mais **Google Drive en
+> accès « Toute personne disposant du lien »** : `update.json` et l'APK vivent
+> sur Drive (IDs dans le code / dans le JSON), rien n'est posté sur GitHub.
+> La vérification lit `https://drive.google.com/uc?export=download&id=<ID>`
+> et le téléchargeur détecte une éventuelle page HTML d'interstitiel Drive
+> (`isDirectFileResponse`). La procédure à suivre est décrite dans
+> `docs/mises-a-jour.md`. Le reste du présent design reste applicable.
 
 ## Intent
 

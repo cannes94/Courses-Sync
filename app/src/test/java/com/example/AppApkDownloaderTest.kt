@@ -53,4 +53,13 @@ class AppApkDownloaderTest {
         }
         assertTrue(out.size() < data.size)
     }
+
+    @Test
+    fun `reponse html interstitielle detectee`() {
+        assertFalse(AppApkDownloader.isDirectFileResponse("text/html; charset=utf-8"))
+        assertFalse(AppApkDownloader.isDirectFileResponse("TEXT/HTML"))
+        assertTrue(AppApkDownloader.isDirectFileResponse("application/octet-stream"))
+        assertTrue(AppApkDownloader.isDirectFileResponse("application/vnd.android.package-archive"))
+        assertTrue(AppApkDownloader.isDirectFileResponse(null))
+    }
 }

@@ -272,7 +272,9 @@ fun SettingsDialog(
                             updateErrorText = null
                             scope.launch {
                                 try {
-                                    val remote = NetworkModule.appUpdateService.fetchLatest()
+                                    val remote = NetworkModule.appUpdateService.fetchLatest(
+                                        NetworkModule.UPDATE_JSON_FILE_ID
+                                    )
                                     if (AppUpdateChecker.isUpdateAvailable(BuildConfig.VERSION_CODE, remote)) {
                                         availableUpdate = remote
                                         updateStatusText = null
