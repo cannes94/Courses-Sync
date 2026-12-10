@@ -28,7 +28,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Refresh
+import com.example.BuildConfig
+import com.example.network.AppApkDownloader
+import com.example.network.AppUpdateInfo
+import com.example.network.NetworkModule
 import com.example.utils.AppSettings
+import com.example.utils.AppUpdateChecker
+import com.example.utils.ApkInstaller
+import java.io.File
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +50,34 @@ fun SettingsDialog(
     var currentModel by remember { mutableStateOf(AppSettings.getGeminiModel(context)) }
     var inputModel by remember { mutableStateOf(currentModel) }
     var categoryLogText by remember { mutableStateOf(AppSettings.getCategoryLogText(context)) }
+
+    val scope = rememberCoroutineScope()
+    var isChecking by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var updateStatusText by remember { mutableStateOf<String?>(null) }
+    var updateErrorText by remember { mutableStateOf<String?>(null) }
+    var downloadPercent by remember { mutableStateOf<Int?>(null) } // null = pas de téléchargement, -1 = indéterminé
+    var pendingApkFile by remember { mutableStateOf<File?>(null) }
+
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val file = pendingApkFile
+        if (file != null && ApkInstaller.canRequestInstalls(context)) {
+            context.startActivity(ApkInstaller.buildInstallIntent(context, file))
+        } else if (file != null) {
+            updateErrorText = "Autorisation d'installation refusée : la mise à jour ne peut pas être installée."
+        }
+    }
+
+    fun launchInstall(file: File) {
+        pendingApkFile = file
+        if (ApkInstaller.canRequestInstalls(context)) {
+            context.startActivity(ApkInstaller.buildInstallIntent(context, file))
+        } else {
+            installPermissionLauncher.launch(ApkInstaller.buildManageUnknownSourcesIntent(context))
+        }
+    }
 
     val presetModels = listOf(
         "gemini-3.6-flash",
@@ -148,6 +187,137 @@ fun SettingsDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                HorizontalDivider()
+
+                // App Update Section (vérification manuelle uniquement)
+                Text(
+                    text = "Mise à jour de l'application",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Text(
+                    text = "Version actuelle : ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val availableInfo = availableUpdate
+                if (!availableInfo?.changelog.isNullOrBlank()) {
+                    Text(
+                        text = "Nouveautés de la version ${availableInfo?.versionName} :\n${availableInfo?.changelog}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (availableInfo != null) {
+                            scope.launch {
+                                downloadPercent = 0
+                                updateErrorText = null
+                                try {
+                                    val file = AppApkDownloader.downloadApk(
+                                        context,
+                                        availableInfo.apkUrl,
+                                        availableInfo.sha256
+                                    ) { read, total ->
+                                        downloadPercent =
+                                            if (total > 0) ((read * 100) / total).toInt() else -1
+                                    }
+                                    availableUpdate = null
+                                    updateStatusText = "Téléchargement terminé : installation…"
+                                    launchInstall(file)
+                                } catch (e: Exception) {
+                                    val detail = e.localizedMessage?.takeIf { it.isNotBlank() }
+                                    updateErrorText =
+                                        if (detail != null && (detail.startsWith("Téléchargement") || detail.startsWith("Fichier"))) {
+                                            detail
+                                        } else {
+                                            "Téléchargement impossible" + (detail?.let { " : $it" } ?: ". Réessayez.")
+                                        }
+                                } finally {
+                                    downloadPercent = null
+                                }
+                            }
+                        } else {
+                            scope.launch {
+                                isChecking = true
+                                updateErrorText = null
+                                try {
+                                    val remote = NetworkModule.appUpdateService.fetchLatest()
+                                    if (AppUpdateChecker.isUpdateAvailable(BuildConfig.VERSION_CODE, remote)) {
+                                        availableUpdate = remote
+                                        updateStatusText = null
+                                    } else {
+                                        availableUpdate = null
+                                        updateStatusText = "Vous êtes à jour (version ${BuildConfig.VERSION_NAME})"
+                                    }
+                                } catch (e: Exception) {
+                                    updateErrorText = AppUpdateChecker.friendlyMessage(e)
+                                } finally {
+                                    isChecking = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isChecking && downloadPercent == null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        when {
+                            isChecking -> "Vérification…"
+                            downloadPercent != null ->
+                                if (downloadPercent!! >= 0) "Téléchargement… ${downloadPercent}%" else "Téléchargement…"
+                            availableInfo != null -> "Télécharger la version ${availableInfo.versionName}"
+                            else -> "Vérifier les mises à jour"
+                        }
+                    )
+                }
+
+                if (isChecking) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Vérification en cours…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (downloadPercent != null) {
+                    val percent = downloadPercent!!
+                    if (percent >= 0) {
+                        LinearProgressIndicator(
+                            progress = { percent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+
+                if (!updateStatusText.isNullOrBlank()) {
+                    Text(
+                        text = updateStatusText!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (!updateErrorText.isNullOrBlank()) {
+                    Text(
+                        text = updateErrorText!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
 
                 HorizontalDivider()
 
