@@ -22,6 +22,32 @@ Comment l'application se met à jour (à partir de la 5.0) :
 > dans le navigateur du téléphone, ou copie du fichier). À partir de la 5.0,
 > toutes les mises à jour suivantes passent par la procédure ci-dessous.
 
+## Variante actuelle de ce poste : builds debug signés sur ce PC
+
+Les téléphones de la famille ont été installés avec des builds **debug**
+(bouton Run d'Android Studio, signés par la clé debug de ce PC,
+`C:\Users\canne\.android\debug.keystore`). Pour que la 5.0 s'installe
+par-dessus la 4.8 sans désinstaller, elle doit être signée avec la **même**
+clé debug : on continue donc en builds debug assemblés sur ce PC.
+
+- **Sauvegardez `C:\Users\canne\.android\debug.keystore`** dans un endroit sûr
+  (hors du dépôt, jamais commité) : si ce fichier disparaît (réinstallation
+  du PC), plus aucun APK construit ensuite ne pourra mettre à jour les
+  téléphones, et il faudra tout désinstaller pour repartir sur une nouvelle
+  clé.
+- À chaque release, remplacez les étapes 2–3 de la checklist ci-dessous par :
+  1. `./gradlew :app:assembleDebug` → `app\build\outputs\apk\debug\app-debug.apk`
+  2. Release GitHub `vX.Y` avec **ce fichier** joint (l'asset s'appellera
+     `app-debug.apk`, donc `apkUrl` dans `update.json` =
+     `https://github.com/cannes94/Courses-Sync/releases/download/vX.Y/app-debug.apk`)
+  3. SHA-256 calculé sur ce fichier-là.
+- Le SHA-256 de l'APK 5.0 publié le 2026-12-10 (48,7 Mo) est
+  `674165e7fab5fa7b735b31bd2bdb6ae2f8eee0b0a1f571ef0a93995dc1e3cf51`
+  (repère d'identification du fichier publié).
+- Passer un jour en vraie release signée reste possible : créer un keystore
+  upload, publier la release correspondante, et désinstaller une fois les
+  anciennes installs debug sur chaque téléphone.
+
 ## Checklist pour chaque nouvelle version
 
 Dans cet ordre — **l'APK d'abord, le JSON ensuite** (sinon l'application
