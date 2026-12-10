@@ -39,6 +39,7 @@ import com.example.utils.AppSettings
 import com.example.utils.AppUpdateChecker
 import com.example.utils.ApkInstaller
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,23 +60,47 @@ fun SettingsDialog(
     var downloadPercent by remember { mutableStateOf<Int?>(null) } // null = pas de téléchargement, -1 = indéterminé
     var pendingApkFile by remember { mutableStateOf<File?>(null) }
 
+    val installImpossibleText =
+        "Installation impossible : l'installateur n'a pas pu être lancé. Réessayez."
+
     val installPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         val file = pendingApkFile
         if (file != null && ApkInstaller.canRequestInstalls(context)) {
-            context.startActivity(ApkInstaller.buildInstallIntent(context, file))
+            val started = try {
+                context.startActivity(ApkInstaller.buildInstallIntent(context, file))
+                true
+            } catch (e: Exception) {
+                false
+            }
+            if (started) {
+                availableUpdate = null
+                updateStatusText = "Téléchargement terminé : installation…"
+            } else {
+                updateStatusText = null
+                updateErrorText = installImpossibleText
+            }
         } else if (file != null) {
+            updateStatusText = null
             updateErrorText = "Autorisation d'installation refusée : la mise à jour ne peut pas être installée."
         }
     }
 
     fun launchInstall(file: File) {
         pendingApkFile = file
-        if (ApkInstaller.canRequestInstalls(context)) {
-            context.startActivity(ApkInstaller.buildInstallIntent(context, file))
+        val direct = ApkInstaller.canRequestInstalls(context)
+        val started = ApkInstaller.tryStartInstall(context, file) { intent ->
+            installPermissionLauncher.launch(intent)
+        }
+        if (!started) {
+            updateStatusText = null
+            updateErrorText = installImpossibleText
+        } else if (direct) {
+            availableUpdate = null
+            updateStatusText = "Téléchargement terminé : installation…"
         } else {
-            installPermissionLauncher.launch(ApkInstaller.buildManageUnknownSourcesIntent(context))
+            updateStatusText = "Téléchargement terminé : autorisation d'installation requise…"
         }
     }
 
@@ -215,9 +240,9 @@ fun SettingsDialog(
                 Button(
                     onClick = {
                         if (availableInfo != null) {
+                            downloadPercent = 0
+                            updateErrorText = null
                             scope.launch {
-                                downloadPercent = 0
-                                updateErrorText = null
                                 try {
                                     val file = AppApkDownloader.downloadApk(
                                         context,
@@ -227,9 +252,9 @@ fun SettingsDialog(
                                         downloadPercent =
                                             if (total > 0) ((read * 100) / total).toInt() else -1
                                     }
-                                    availableUpdate = null
-                                    updateStatusText = "Téléchargement terminé : installation…"
                                     launchInstall(file)
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     val detail = e.localizedMessage?.takeIf { it.isNotBlank() }
                                     updateErrorText =
@@ -243,9 +268,9 @@ fun SettingsDialog(
                                 }
                             }
                         } else {
+                            isChecking = true
+                            updateErrorText = null
                             scope.launch {
-                                isChecking = true
-                                updateErrorText = null
                                 try {
                                     val remote = NetworkModule.appUpdateService.fetchLatest()
                                     if (AppUpdateChecker.isUpdateAvailable(BuildConfig.VERSION_CODE, remote)) {
@@ -255,6 +280,8 @@ fun SettingsDialog(
                                         availableUpdate = null
                                         updateStatusText = "Vous êtes à jour (version ${BuildConfig.VERSION_NAME})"
                                     }
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     updateErrorText = AppUpdateChecker.friendlyMessage(e)
                                 } finally {

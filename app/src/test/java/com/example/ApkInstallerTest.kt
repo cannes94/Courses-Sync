@@ -7,10 +7,13 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.utils.ApkInstaller
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -39,5 +42,27 @@ class ApkInstallerTest {
         val intent = ApkInstaller.buildManageUnknownSourcesIntent(context)
         assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, intent.action)
         assertEquals(Uri.parse("package:" + context.packageName), intent.data)
+    }
+
+    @Test
+    fun `tryStartInstall retourne false sans lever si le fichier est hors des racines FileProvider`() {
+        Shadows.shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        val outside = File(context.filesDir, "hors-racines.apk")
+        val started = ApkInstaller.tryStartInstall(context, outside) { }
+        assertFalse(started)
+    }
+
+    @Test
+    fun `tryStartInstall delegue au reglage systeme si autorisation absente`() {
+        Shadows.shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
+        var capturedAction: String? = null
+        val started = ApkInstaller.tryStartInstall(
+            context,
+            File(context.cacheDir, "updates/update.apk")
+        ) { intent ->
+            capturedAction = intent.action
+        }
+        assertTrue(started)
+        assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, capturedAction)
     }
 }

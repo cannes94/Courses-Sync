@@ -33,4 +33,21 @@ object ApkInstaller {
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             Uri.parse("package:" + context.packageName)
         )
+
+    /**
+     * Lance l'installation (ou l'écran d'autorisation si nécessaire) sans jamais lever :
+     * retourne false si le lancement a échoué (ex. URI FileProvider invalide,
+     * aucun installeur), true si un intent a effectivement été lancé.
+     */
+    fun tryStartInstall(context: Context, file: File, onNeedPermission: (Intent) -> Unit): Boolean =
+        try {
+            if (canRequestInstalls(context)) {
+                context.startActivity(buildInstallIntent(context, file))
+            } else {
+                onNeedPermission(buildManageUnknownSourcesIntent(context))
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
 }

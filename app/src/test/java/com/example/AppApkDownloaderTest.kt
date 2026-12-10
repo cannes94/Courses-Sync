@@ -1,9 +1,12 @@
 package com.example
 
 import com.example.network.AppApkDownloader
+import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,5 +32,25 @@ class AppApkDownloaderTest {
         assertTrue(AppApkDownloader.matchesSha256(file, "  "))
         assertFalse(AppApkDownloader.matchesSha256(file, "0000"))
         file.delete()
+    }
+
+    @Test
+    fun `copie stream interrompue par ensureActive`() {
+        val data = ByteArray(64 * 1024) { 1 }
+        val out = ByteArrayOutputStream()
+        var ensureCalls = 0
+        assertThrows(CancellationException::class.java) {
+            AppApkDownloader.copyApkStream(
+                input = data.inputStream(),
+                output = out,
+                totalBytes = data.size.toLong(),
+                onProgress = { _, _ -> },
+                ensureActive = {
+                    ensureCalls++
+                    if (ensureCalls > 2) throw CancellationException()
+                }
+            )
+        }
+        assertTrue(out.size() < data.size)
     }
 }
